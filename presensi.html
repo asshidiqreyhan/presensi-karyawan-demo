@@ -1,0 +1,1648 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Clock In / Clock Out | Kehadiran Karyawan</title>
+  <link rel="icon" href="favicon.ico"><link href="style.css" rel="stylesheet"></head>
+  <!-- Layar 5 · alur mengikuti PRE 1 revisi 5 (dari user-update/PRE 1 v3, Clock In) & PRE 2 revisi 4 (dari user-update/PRE 2 v2, Clock Out).
+       Logika ada di src/js/components/absensi/presensi.js -->
+  <body
+    x-data="{ page: 'presensi', loaded: true, darkMode: false, sidebarToggle: false }"
+    x-init="darkMode = JSON.parse(localStorage.getItem('darkMode')) ?? false; $watch('darkMode', value => localStorage.setItem('darkMode', JSON.stringify(value)))"
+    :class="{ 'dark bg-gray-900': darkMode === true }"
+  >
+    <div
+  x-show="loaded"
+  x-init="window.addEventListener('DOMContentLoaded', () => {setTimeout(() => loaded = false, 500)})"
+  class="fixed top-0 left-0 z-999999 flex h-screen w-screen items-center justify-center bg-white dark:bg-black"
+>
+  <div
+    class="h-16 w-16 animate-spin rounded-full border-4 border-solid border-brand-500 border-t-transparent"
+  ></div>
+</div>
+
+    <!--
+  Penjaga akses (RBAC4): kalau peran yang login tidak boleh membuka halaman ini,
+  arahkan ke akses-ditolak.html. Daftar peran per halaman ada di pages.js.
+  Di aplikasi asli, pengecekan ini WAJIB juga ada di backend.
+-->
+<div hidden x-init="$store.auth.guardPage(page)"></div>
+
+
+    <div class="flex h-screen overflow-hidden">
+      <!-- Lewati sidebar (pembaca layar) -->
+<a class="sr-only" href="#main-content">Lewati ke konten utama</a>
+
+<!-- Latar gelap saat sidebar terbuka di HP -->
+<div
+  x-cloak
+  x-show="sidebarToggle"
+  class="fixed inset-0 z-99 bg-gray-900/50 backdrop-blur-xs xl:hidden"
+  aria-hidden="true"
+  @click="sidebarToggle = false"
+  x-transition.opacity
+></div>
+
+<aside
+  x-cloak
+  :class="sidebarToggle ? 'translate-x-0 xl:w-22.5' : '-translate-x-full'"
+  class="sidebar fixed top-0 left-0 z-9999 flex h-screen w-72.5 flex-col border-r border-gray-200 bg-white px-5 transition-all duration-300 xl:static xl:translate-x-0 dark:border-gray-800 dark:bg-black"
+  @click.outside="if (window.innerWidth < 1280) sidebarToggle = false"
+  aria-label="Navigasi samping"
+>
+  <!-- Logo -->
+  <div
+    :class="sidebarToggle ? 'xl:justify-center' : 'justify-between'"
+    class="sidebar-header flex items-center gap-2 pt-5 pb-7"
+  >
+    <a :href="$store.auth.home" class="flex items-center gap-3">
+      <span
+        class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-500 text-white"
+      >
+        <svg
+          class="size-6"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="M12 7.5V12l3 2" />
+        </svg>
+      </span>
+      <span class="logo" :class="sidebarToggle ? 'xl:hidden' : ''">
+        <span
+          class="block text-base leading-5 font-semibold text-gray-800 dark:text-white/90"
+          >Kehadiran</span
+        >
+        <span class="block text-xs text-gray-500 dark:text-gray-400"
+          >Aplikasi Karyawan</span
+        >
+      </span>
+    </a>
+  </div>
+
+  <!-- Menu: dibangun dari src/js/components/absensi/pages.js sesuai peran -->
+  <div
+    class="no-scrollbar flex flex-1 flex-col overflow-y-auto duration-300 ease-linear"
+  >
+    <nav aria-label="Menu utama">
+      <template
+        x-for="grp in $store.nav.menuFor($store.auth.role)"
+        :key="grp.name"
+      >
+        <div class="mb-5">
+          <h3 class="mb-2 text-xs leading-5 text-gray-400 uppercase">
+            <span
+              class="menu-group-title"
+              :class="sidebarToggle ? 'xl:hidden' : ''"
+              x-text="grp.name"
+            ></span>
+            <span
+              class="menu-group-icon text-center"
+              :class="sidebarToggle ? 'xl:block hidden' : 'hidden'"
+              >•••</span
+            >
+          </h3>
+          <ul class="flex flex-col gap-1">
+            <template x-for="item in grp.items" :key="item.key">
+              <li>
+                <a
+                  :href="item.href"
+                  class="group menu-item"
+                  :class="$store.nav.isActive(item, page) ? 'menu-item-active' : 'menu-item-inactive'"
+                  :aria-current="$store.nav.isActive(item, page) ? 'page' : null"
+                  :title="item.label"
+                >
+                  <svg
+                    class="size-6 shrink-0"
+                    :class="$store.nav.isActive(item, page) ? 'menu-item-icon-active' : 'menu-item-icon-inactive'"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    x-html="item.icon"
+                  ></svg>
+                  <span
+                    class="menu-item-text"
+                    :class="sidebarToggle ? 'xl:hidden' : ''"
+                    x-text="item.label"
+                  ></span>
+                  <span
+                    x-show="item.badge"
+                    class="menu-item-text ms-auto rounded-full bg-red-500 px-2 py-0.5 text-xs font-medium text-white"
+                    :class="sidebarToggle ? 'xl:hidden' : ''"
+                    x-text="item.badge"
+                  ></span>
+                </a>
+              </li>
+            </template>
+          </ul>
+        </div>
+      </template>
+    </nav>
+  </div>
+
+  <!-- Info prototipe -->
+  <div :class="sidebarToggle ? 'xl:hidden' : ''" class="pt-1 pb-5">
+    <div class="rounded-2xl bg-gray-50 px-4 py-4 text-center dark:bg-white/3">
+      <p class="text-sm font-medium text-gray-800 dark:text-white/90">
+        Prototipe v1
+      </p>
+      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+        Semua data di sini fiktif. Ganti peran lewat tombol
+        <span class="font-medium">Mode demo</span> di atas.
+      </p>
+      <a href="peta-halaman.html" class="mt-3 inline-block text-xs text-link"
+        >Lihat semua halaman</a
+      >
+    </div>
+  </div>
+</aside>
+
+
+      <div
+        class="relative flex flex-1 flex-col overflow-x-hidden overflow-y-auto"
+      >
+        <!-- Header aplikasi -->
+<header
+  class="sticky top-0 z-50 flex w-full flex-col border-b border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"
+>
+  <div
+    class="flex items-center justify-between gap-3 px-4 py-3 xl:px-6 xl:py-4"
+  >
+    <!-- Kiri: tombol sidebar + logo (HP) -->
+    <div class="flex items-center gap-3">
+      <button
+        type="button"
+        @click.stop="sidebarToggle = !sidebarToggle"
+        aria-label="Buka/tutup menu"
+        class="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-gray-300 text-gray-500 shadow-theme-xs transition-colors hover:bg-gray-50 hover:text-gray-800 lg:size-11 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700/50 dark:hover:text-white"
+      >
+        <svg
+          class="size-5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+        >
+          <path d="M4 6h16M4 12h10M4 18h16" />
+        </svg>
+      </button>
+
+      <a :href="$store.auth.home" class="flex items-center gap-2 xl:hidden">
+        <span
+          class="flex size-8 items-center justify-center rounded-lg bg-brand-500 text-white"
+        >
+          <svg
+            class="size-5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+          >
+            <circle cx="12" cy="12" r="8.5" />
+            <path d="M12 7.5V12l3 2" />
+          </svg>
+        </span>
+        <span
+          class="hidden text-base font-semibold text-gray-800 2xsm:inline dark:text-white/90"
+          >Kehadiran</span
+        >
+      </a>
+    </div>
+
+    <!-- Kanan -->
+    <div class="flex items-center gap-2 sm:gap-3">
+      <div class="hidden md:block">
+        <!-- Mode demo: ganti peran tanpa logout. Tidak ada di aplikasi asli. -->
+<label
+  class="flex items-center gap-2 rounded-lg border border-dashed border-amber-300 bg-amber-50 py-1 ps-3 pe-1 dark:border-amber-500/30 dark:bg-amber-500/10"
+>
+  <span
+    class="text-xs font-medium whitespace-nowrap text-amber-700 dark:text-amber-400"
+    >Mode demo · lihat sebagai</span
+  >
+  <select
+    class="h-8 rounded-md border-0 bg-white py-0 ps-2 pe-8 text-sm font-medium text-gray-800 shadow-theme-xs focus:ring-2 focus:ring-brand-500/20 dark:bg-gray-900 dark:text-white/90"
+    @change="$store.auth.login($event.target.value)"
+  >
+    <template x-for="(r, key) in $store.auth.roles" :key="key">
+      <option
+        :value="key"
+        x-text="r.label"
+        :selected="key === $store.auth.role"
+      ></option>
+    </template>
+  </select>
+</label>
+
+      </div>
+
+      <!-- Theme Toggle Button -->
+<button
+  type="button"
+  @click.prevent="darkMode = !darkMode; document.documentElement.classList.toggle('dark', darkMode); localStorage.setItem('darkMode', JSON.stringify(darkMode))"
+  class="relative inline-flex size-11 shrink-0 items-center justify-center rounded-[10px] border border-gray-300 bg-transparent text-gray-700 shadow-theme-xs transition-all select-none hover:bg-gray-50 hover:text-gray-800 focus-visible:ring-3 focus-visible:ring-gray-300/50 focus-visible:outline-hidden active:translate-y-px dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700/50 dark:hover:text-white"
+  aria-label="Toggle theme"
+>
+  <!-- Sun Icon (Dark Mode) -->
+  <svg
+    x-cloak
+    x-show="darkMode"
+    class="size-auto!"
+    xmlns="http://www.w3.org/2000/svg"
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+  >
+    <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.5" />
+    <path
+      d="M12 2v2m0 16v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M2 12h2m16 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+    />
+  </svg>
+
+  <!-- Moon Icon (Light Mode) -->
+  <svg
+    x-cloak
+    x-show="!darkMode"
+    class="size-auto!"
+    xmlns="http://www.w3.org/2000/svg"
+    width="20"
+    height="20"
+    viewBox="0 0 20 20"
+    fill="none"
+  >
+    <path
+      d="M6.247 6.668a6.668 6.668 0 0011.207 4.885A7.708 7.708 0 118.03 2.129a6.645 6.645 0 00-1.783 4.54z"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </svg>
+</button>
+<!-- Lonceng notifikasi (NTF1) -->
+      <div
+        class="relative"
+        x-data="{ open: false }"
+        @click.outside="open = false"
+      >
+        <button
+          type="button"
+          @click="open = !open"
+          aria-label="Notifikasi"
+          class="relative inline-flex size-11 items-center justify-center rounded-lg border border-gray-300 text-gray-700 shadow-theme-xs transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700/50"
+        >
+          <svg
+            class="size-5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+            <path d="M10 21a2 2 0 0 0 4 0" />
+          </svg>
+          <span
+            x-show="$store.notif.unread($store.auth.role) > 0"
+            class="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-red-500 text-xs font-medium text-white"
+            x-text="$store.notif.unread($store.auth.role)"
+          ></span>
+        </button>
+
+        <div
+          x-cloak
+          x-show="open"
+          x-transition
+          class="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-gray-200 bg-white p-3 shadow-theme-lg dark:border-gray-800 dark:bg-gray-900"
+        >
+          <div
+            class="mb-2 flex items-center justify-between border-b border-gray-100 px-2 pb-3 dark:border-gray-800"
+          >
+            <p class="text-sm font-semibold text-gray-800 dark:text-white/90">
+              Notifikasi
+            </p>
+            <a href="notifikasi.html" class="text-xs text-link">Lihat semua</a>
+          </div>
+          <ul class="flex flex-col gap-1">
+            <template
+              x-for="(n, i) in $store.notif.list($store.auth.role).slice(0, 3)"
+              :key="i"
+            >
+              <li>
+                <a
+                  :href="n.href"
+                  class="flex gap-3 rounded-lg px-2 py-2.5 hover:bg-gray-50 dark:hover:bg-white/5"
+                >
+                  <span
+                    class="mt-1.5 size-2 shrink-0 rounded-full"
+                    :class="n.baru ? 'bg-brand-500' : 'bg-transparent'"
+                  ></span>
+                  <span class="min-w-0">
+                    <span
+                      class="block text-sm font-medium text-gray-800 dark:text-white/90"
+                      x-text="n.judul"
+                    ></span>
+                    <span
+                      class="block text-xs text-gray-500 dark:text-gray-400"
+                      x-text="n.isi"
+                    ></span>
+                    <span
+                      class="mt-1 block text-xs text-gray-400"
+                      x-text="n.waktu"
+                    ></span>
+                  </span>
+                </a>
+              </li>
+            </template>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Menu pengguna -->
+      <div
+        class="relative"
+        x-data="{ open: false }"
+        @click.outside="open = false"
+      >
+        <button
+          type="button"
+          @click="open = !open"
+          class="flex items-center gap-2 text-gray-700 dark:text-gray-300"
+          aria-label="Menu pengguna"
+        >
+          <span
+            class="flex size-11 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-600 dark:bg-brand-500/15 dark:text-brand-400"
+            x-text="$store.auth.user.initials"
+          ></span>
+          <span class="hidden text-start lg:block">
+            <span
+              class="block text-sm font-medium text-gray-800 dark:text-white/90"
+              x-text="$store.auth.user.name"
+            ></span>
+            <span
+              class="block text-xs text-gray-500 dark:text-gray-400"
+              x-text="$store.auth.roleLabel"
+            ></span>
+          </span>
+          <svg
+            class="hidden size-4 text-gray-500 transition-transform lg:block"
+            :class="open ? 'rotate-180' : ''"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+          >
+            <path d="m5 7.5 5 5 5-5" />
+          </svg>
+        </button>
+
+        <div
+          x-cloak
+          x-show="open"
+          x-transition
+          class="absolute right-0 mt-2 w-64 rounded-2xl border border-gray-200 bg-white p-3 shadow-theme-lg dark:border-gray-800 dark:bg-gray-900"
+        >
+          <div class="px-3 py-2">
+            <p
+              class="text-sm font-medium text-gray-800 dark:text-white/90"
+              x-text="$store.auth.user.name"
+            ></p>
+            <p
+              class="text-xs text-gray-500 dark:text-gray-400"
+              x-text="$store.auth.user.email"
+            ></p>
+            <span
+              class="mt-2 badge badge-blue"
+              x-text="$store.auth.roleLabel"
+            ></span>
+          </div>
+          <div class="my-2 h-px bg-gray-100 dark:bg-gray-800"></div>
+          <a
+            href="profil.html"
+            class="flex rounded-lg px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
+            >Profil & ganti password</a
+          >
+          <a
+            href="notifikasi.html"
+            class="flex rounded-lg px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
+            >Notifikasi</a
+          >
+          <div class="my-2 h-px bg-gray-100 dark:bg-gray-800"></div>
+          <!-- AUTH2 Log Out -->
+          <a
+            href="index.html"
+            class="flex rounded-lg px-3 py-2 text-sm font-medium text-red-500 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
+            >Keluar</a
+          >
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mode demo di layar kecil -->
+  <div
+    class="border-t border-gray-100 px-4 py-2 md:hidden dark:border-gray-800"
+  >
+    <!-- Mode demo: ganti peran tanpa logout. Tidak ada di aplikasi asli. -->
+<label
+  class="flex items-center gap-2 rounded-lg border border-dashed border-amber-300 bg-amber-50 py-1 ps-3 pe-1 dark:border-amber-500/30 dark:bg-amber-500/10"
+>
+  <span
+    class="text-xs font-medium whitespace-nowrap text-amber-700 dark:text-amber-400"
+    >Mode demo · lihat sebagai</span
+  >
+  <select
+    class="h-8 rounded-md border-0 bg-white py-0 ps-2 pe-8 text-sm font-medium text-gray-800 shadow-theme-xs focus:ring-2 focus:ring-brand-500/20 dark:bg-gray-900 dark:text-white/90"
+    @change="$store.auth.login($event.target.value)"
+  >
+    <template x-for="(r, key) in $store.auth.roles" :key="key">
+      <option
+        :value="key"
+        x-text="r.label"
+        :selected="key === $store.auth.role"
+      ></option>
+    </template>
+  </select>
+</label>
+
+  </div>
+</header>
+
+
+        <main id="main-content">
+          <div
+            x-data="presensiPage"
+            class="mx-auto max-w-(--breakpoint-2xl) p-4 pb-20 md:p-6 md:pb-6"
+          >
+            <div class="mb-6">
+              <div class="flex flex-wrap items-center gap-2">
+                <h1
+                  class="text-xl font-semibold text-gray-800 dark:text-white/90"
+                >
+                  Clock In / Clock Out
+                </h1>
+                <span class="badge badge-gray"
+                  >Layar 5 · PRS1, PRS2, PRS3, PRS7, PRS8</span
+                >
+              </div>
+              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                Catat jam masuk dan pulang. Lokasi dan foto wajah diambil saat
+                presensi.
+              </p>
+            </div>
+
+            <!-- ============ Mode demo (khusus prototipe) ============ -->
+            <div class="mb-6 proto-note">
+              <div class="flex items-center justify-between gap-3">
+                <p class="font-medium">
+                  Mode demo · alur mengikuti flowchart PRE 1 revisi 5 & PRE 2 revisi 4 (mode WFH: PRE 7 revisi 2)
+                </p>
+                <button
+                  type="button"
+                  class="shrink-0 text-xs font-medium underline"
+                  @click="demoBuka = !demoBuka"
+                  x-text="demoBuka ? 'Sembunyikan' : 'Tampilkan'"
+                ></button>
+              </div>
+              <div x-show="demoBuka" class="mt-3 space-y-4">
+                <div>
+                  <p class="mb-2 text-xs font-medium">
+                    1. Pilih kondisi awal hari ini
+                  </p>
+                  <select
+                    class="form-select sm:hidden"
+                    :value="skenario"
+                    @change="pilihSkenario($event.target.value)"
+                  >
+                    <template x-for="s in skenarioList" :key="s.id">
+                      <option
+                        :value="s.id"
+                        :selected="skenario === s.id"
+                        x-text="s.label"
+                      ></option>
+                    </template>
+                  </select>
+                  <div class="hidden flex-wrap gap-2 sm:flex">
+                    <template x-for="s in skenarioList" :key="s.id">
+                      <button
+                        type="button"
+                        @click="pilihSkenario(s.id)"
+                        class="rounded-full border px-3 py-1 text-xs font-medium"
+                        :class="skenario === s.id ? 'border-amber-500 bg-amber-500 text-white' : 'border-amber-300 bg-white text-amber-800 dark:bg-transparent dark:text-amber-300'"
+                        x-text="s.label"
+                      ></button>
+                    </template>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="flex w-full items-center justify-between rounded-lg border border-amber-300 px-3 py-2 text-xs font-medium sm:hidden"
+                  @click="simBuka = !simBuka"
+                >
+                  <span>Atur lokasi, kamera, koneksi & jam</span>
+                  <span x-text="simBuka ? '▴' : '▾'"></span>
+                </button>
+                <div x-show="simBuka" class="space-y-4">
+                <div>
+                  <p class="mb-2 text-xs font-medium">
+                    2. Atur kondisi saat tombol ditekan
+                  </p>
+                  <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <label class="block text-xs">
+                      <span class="mb-1 block">Lokasi</span>
+                      <select class="form-select" x-model="sim.lokasi">
+                        <option value="dalam">Di dalam area kantor</option>
+                        <option value="luar">Di luar area kantor</option>
+                        <option value="gps">GPS mati / izin ditolak</option>
+                      </select>
+                    </label>
+                    <label class="block text-xs">
+                      <span class="mb-1 block">Kamera</span>
+                      <select class="form-select" x-model="sim.kamera">
+                        <option value="ok">Berhasil</option>
+                        <option value="gagal">Gagal dibuka</option>
+                      </select>
+                    </label>
+                    <label class="block text-xs">
+                      <span class="mb-1 block">Koneksi saat kirim</span>
+                      <select class="form-select" x-model="sim.koneksi">
+                        <option value="ok">Lancar</option>
+                        <option value="putus">Putus sekali, lalu pulih</option>
+                      </select>
+                    </label>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                  <span
+                    >3. Jam simulasi: <strong x-text="jam"></strong></span
+                  >
+                  <button
+                    type="button"
+                    class="rounded-full border border-amber-300 bg-white px-3 py-1 font-medium text-amber-800 dark:bg-transparent dark:text-amber-300"
+                    @click="majukan(15)"
+                  >
+                    +15 menit
+                  </button>
+                  <button
+                    type="button"
+                    class="rounded-full border border-amber-300 bg-white px-3 py-1 font-medium text-amber-800 dark:bg-transparent dark:text-amber-300"
+                    @click="majukan(60)"
+                  >
+                    +1 jam
+                  </button>
+                </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-12 gap-4 md:gap-6">
+              <!-- ============ Kartu utama ============ -->
+              <div class="col-span-12 lg:col-span-7">
+                <div class="card card-body">
+                  <!-- Jam -->
+                  <div class="text-center">
+                    <p class="stat-label" x-text="tanggal"></p>
+                    <p
+                      class="font-mono mt-2 text-5xl font-semibold tracking-tight text-gray-800 sm:text-6xl dark:text-white/90"
+                      x-text="jamDetik"
+                    ></p>
+                    <p
+                      class="mt-2 text-sm text-gray-500 dark:text-gray-400"
+                      x-text="hariLibur ? 'Hari libur · Hari Raya Natal' : 'Jadwal 08:00 – 17:00 · toleransi 15 menit'"
+                    ></p>
+                  </div>
+
+                  <!-- ======== Tampilan awal (Bagian 1: cek status) ======== -->
+                  <div x-show="!alur" class="mx-auto mt-6 max-w-md space-y-4">
+                    <!-- Peringatan lupa Clock Out hari kerja sebelumnya -->
+                    <div
+                      x-cloak
+                      x-show="sk.lupaOut && fase !== 'selesai'"
+                      class="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
+                    >
+                      <p class="font-medium">
+                        Kamu belum Clock Out pada
+                        <span x-text="sk.lupaOut?.teks"></span>.
+                      </p>
+                      <p class="mt-1">
+                        Ajukan Lupa Absen supaya jam pulangmu tercatat. Clock In
+                        hari ini tetap bisa.
+                      </p>
+                      <a
+                        :href="linkLupaOutKemarin"
+                        class="mt-3 btn-outline w-full sm:w-auto"
+                        >Ajukan Lupa Absen</a
+                      >
+                    </div>
+
+                    <!-- Cuti / izin / sakit disetujui -->
+                    <div
+                      x-cloak
+                      x-show="fase === 'cuti'"
+                      class="rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-600 dark:bg-brand-500/15 dark:text-brand-400"
+                    >
+                      Hari ini kamu <strong>Cuti Tahunan</strong> (disetujui
+                      HR). Tidak perlu presensi.
+                    </div>
+
+                    <!-- Hari libur tanpa lembur -->
+                    <div
+                      x-cloak
+                      x-show="fase === 'libur'"
+                      class="rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-600 dark:bg-brand-500/15 dark:text-brand-400"
+                    >
+                      <p>
+                        Hari ini libur: <strong>Hari Raya Natal</strong>. Tidak
+                        perlu presensi.
+                      </p>
+                      <p class="mt-1">
+                        Ditugasi lembur? Ajukan Lembur dulu. Clock In bisa
+                        dilakukan setelah disetujui HR.
+                      </p>
+                      <a
+                        href="pengajuan-baru.html?jenis=lembur"
+                        class="mt-3 btn-outline w-full sm:w-auto"
+                        >Ajukan Lembur</a
+                      >
+                    </div>
+
+                    <!-- Hari libur + lembur disetujui -->
+                    <div
+                      x-cloak
+                      x-show="sk.lembur && fase !== 'selesai'"
+                      class="rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-600 dark:bg-brand-500/15 dark:text-brand-400"
+                    >
+                      Hari ini libur, tapi kamu punya
+                      <strong>Lembur yang disetujui HR</strong> (<span
+                        x-text="sk.lembur"
+                      ></span
+                      >). Presensi hari ini dicatat sebagai Lembur Hari Libur.
+                    </div>
+
+                    <!-- WFH disetujui -->
+                    <div
+                      x-cloak
+                      x-show="sk.wfh && fase !== 'selesai'"
+                      class="rounded-lg bg-sky-50 px-4 py-3 text-sm text-sky-700 dark:bg-sky-500/15 dark:text-sky-400"
+                    >
+                      Hari ini kamu <strong>WFH</strong> (disetujui HR). Lokasi
+                      tetap dicatat, tapi radius kantor tidak dicek.
+                    </div>
+
+                    <!-- Belum Clock In -->
+                    <div
+                      x-show="fase === 'belum-in'"
+                      class="flex flex-col items-center gap-3"
+                    >
+                      <button
+                        type="button"
+                        class="btn-primary w-full max-w-xs py-4 text-base"
+                        @click="mulai('in')"
+                      >
+                        Clock In
+                      </button>
+                      <div
+                        x-cloak
+                        x-show="lewatToleransi && !hariLibur"
+                        class="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm text-gray-600 dark:border-gray-800 dark:text-gray-400"
+                      >
+                        <p>
+                          <strong class="text-gray-800 dark:text-white/90"
+                            >Baru datang?</strong
+                          >
+                          Tekan Clock In. Jam masuk dicatat sesuai jam sekarang, jadi tercatat Terlambat.
+                        </p>
+                        <p class="mt-2">
+                          <strong class="text-gray-800 dark:text-white/90"
+                            >Sudah datang dari pagi tapi lupa Clock In?</strong
+                          >
+                          Laporkan dulu. Setelah itu Clock Out tetap bisa
+                          walaupun laporannya belum disetujui HR.
+                        </p>
+                        <a
+                          :href="linkLupaIn"
+                          class="mt-3 btn-outline w-full sm:w-auto"
+                          >Lapor Lupa Clock In</a
+                        >
+                      </div>
+                    </div>
+
+                    <!-- Sudah Clock In -->
+                    <template x-if="fase === 'sudah-in'">
+                      <div class="flex flex-col items-center gap-3">
+                        <div
+                          class="flex w-full flex-wrap items-center justify-center gap-2 text-sm text-gray-600 dark:text-gray-400"
+                        >
+                          <span
+                            >Clock In
+                            <strong
+                              class="text-gray-800 dark:text-white/90"
+                              x-text="masuk.jam"
+                            ></strong
+                          ></span>
+                          <span
+                            class="badge"
+                            :class="warnaStatus(masuk.status)"
+                            x-text="masuk.status"
+                          ></span>
+                        </div>
+                        <p
+                          x-show="masuk.laporan"
+                          class="text-center text-xs text-gray-500 dark:text-gray-400"
+                        >
+                          Dari laporan Lupa Clock In. Clock Out tetap bisa
+                          sambil menunggu HR.
+                        </p>
+                        <button
+                          type="button"
+                          class="btn-primary w-full max-w-xs py-4 text-base"
+                          @click="mulai('out')"
+                        >
+                          Clock Out
+                        </button>
+                        <p
+                          x-show="pulangAwal"
+                          class="text-center text-xs text-gray-500 dark:text-gray-400"
+                        >
+                          Jadwal pulang 17:00. Kalau Clock Out sekarang, kamu
+                          akan diminta mengisi alasan pulang awal dan bukti
+                          foto.
+                        </p>
+                      </div>
+                    </template>
+
+                    <!-- Sudah Clock Out -->
+                    <div
+                      x-cloak
+                      x-show="fase === 'selesai'"
+                      class="rounded-lg bg-green-50 px-4 py-3 text-center text-sm font-medium text-green-700 dark:bg-green-500/15 dark:text-green-400"
+                    >
+                      Presensi hari ini selesai. Terima kasih!
+                    </div>
+                  </div>
+
+                  <!-- ======== Alur Clock In / Clock Out (Bagian 2–4) ======== -->
+                  <template x-if="alur">
+                    <div class="mt-6">
+                      <!-- Kepala alur + langkah -->
+                      <div
+                        class="flex items-center justify-between gap-3 border-b border-gray-100 pb-4 dark:border-gray-800"
+                      >
+                        <div>
+                          <p
+                            class="text-base font-semibold text-gray-800 dark:text-white/90"
+                            x-text="judulAlur"
+                          ></p>
+                          <p
+                            x-show="langkah !== 'sukses'"
+                            class="text-xs text-gray-500 dark:text-gray-400"
+                          >
+                            Langkah <span x-text="nomorLangkah"></span> dari 3
+                          </p>
+                        </div>
+                        <button
+                          x-show="langkah !== 'sukses'"
+                          type="button"
+                          class="text-sm font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400"
+                          @click="tutupAlur()"
+                        >
+                          Batal
+                        </button>
+                      </div>
+                      <ol
+                        x-show="langkah !== 'sukses'"
+                        class="mt-4 grid grid-cols-3 gap-2 text-xs"
+                      >
+                        <template
+                          x-for="(l, i) in ['Lokasi', 'Foto wajah', alur === 'in' ? 'Rencana' : 'Hasil kerja']"
+                          :key="l"
+                        >
+                          <li
+                            class="rounded-lg px-2 py-2 text-center font-medium"
+                            :class="nomorLangkah === i + 1 ? 'bg-brand-500 text-white' : nomorLangkah > i + 1 ? 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400' : 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'"
+                            x-text="(i + 1) + '. ' + l"
+                          ></li>
+                        </template>
+                      </ol>
+
+                      <!-- ===== Langkah 1: Lokasi ===== -->
+                      <div x-show="langkah === 'lokasi'" class="mt-5 space-y-4">
+                        <div
+                          x-show="lok === 'memuat'"
+                          class="flex items-center justify-center gap-3 py-10 text-sm text-gray-500 dark:text-gray-400"
+                        >
+                          <span
+                            class="size-5 animate-spin rounded-full border-2 border-brand-500 border-t-transparent"
+                          ></span>
+                          Mengambil lokasi dari browser…
+                        </div>
+
+                        <!-- GPS mati / izin ditolak -->
+                        <div x-show="lok === 'gps'" class="space-y-3">
+                          <div
+                            class="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
+                          >
+                            <p class="font-medium">
+                              Lokasi tidak bisa dibaca.
+                            </p>
+                            <p class="mt-1">
+                              Nyalakan GPS dan izinkan akses lokasi untuk situs
+                              ini di browser, lalu tekan Cek ulang lokasi.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            class="btn-primary w-full"
+                            @click="cekLokasi()"
+                          >
+                            Cek ulang lokasi
+                          </button>
+                          <p
+                            class="text-center text-xs text-amber-700 dark:text-amber-400"
+                          >
+                            Demo: ganti simulasi Lokasi di atas dulu.
+                          </p>
+                        </div>
+
+                        <!-- Peta -->
+                        <div
+                          x-show="['dalam', 'luar', 'wfh'].includes(lok)"
+                          class="space-y-2"
+                        >
+                          <div
+                            class="relative h-48 overflow-hidden rounded-xl border border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-800/60"
+                            style="
+                              background-image:
+                                linear-gradient(
+                                  to right,
+                                  rgba(148, 163, 184, 0.18) 1px,
+                                  transparent 1px
+                                ),
+                                linear-gradient(
+                                  to bottom,
+                                  rgba(148, 163, 184, 0.18) 1px,
+                                  transparent 1px
+                                );
+                              background-size: 24px 24px;
+                            "
+                          >
+                            <span
+                              class="absolute top-[62%] -right-4 -left-4 h-2.5 -rotate-6 bg-white shadow-sm dark:bg-gray-700"
+                            ></span>
+                            <span
+                              class="absolute -top-4 -bottom-4 left-[30%] w-2 rotate-12 bg-white shadow-sm dark:bg-gray-700"
+                            ></span>
+                            <span
+                              class="absolute top-1/2 left-1/2 size-32 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed border-blue-400 bg-blue-500/10"
+                            ></span>
+                            <span
+                              class="absolute top-1/2 left-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-sm bg-blue-600"
+                            ></span>
+                            <span
+                              class="absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-green-500 shadow-md ring-8 ring-green-500/20"
+                              :class="{ 'top-[44%] left-[57%]': lok === 'dalam', 'top-[18%] left-[88%]': lok === 'luar', 'top-[80%] left-[12%]': lok === 'wfh' }"
+                            ></span>
+                          </div>
+                          <p
+                            class="text-xs text-gray-600 dark:text-gray-400"
+                            x-text="infoLokasi"
+                          ></p>
+                          <p class="text-xs text-gray-400">
+                            Biru: area Kantor Pusat. Hijau: posisi kamu.
+                          </p>
+                        </div>
+
+                        <!-- Di dalam area / WFH -->
+                        <div x-show="lok === 'dalam' || lok === 'wfh'">
+                          <div
+                            x-show="lok === 'dalam'"
+                            class="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-700 dark:bg-green-500/15 dark:text-green-400"
+                          >
+                            Kamu di dalam area <strong>Kantor Pusat</strong>.
+                          </div>
+                          <div
+                            x-show="lok === 'wfh'"
+                            class="rounded-lg bg-sky-50 px-4 py-3 text-sm text-sky-700 dark:bg-sky-500/15 dark:text-sky-400"
+                          >
+                            Mode WFH: lokasi dicatat, radius kantor tidak
+                            dicek.
+                          </div>
+                          <button
+                            type="button"
+                            class="mt-4 btn-primary w-full"
+                            @click="lanjutSelfie()"
+                          >
+                            Lanjut ambil foto
+                          </button>
+                        </div>
+
+                        <!-- Di luar area (Clock In & Clock Out): tetap bisa dengan alasan, lalu diverifikasi HR -->
+                        <div x-show="lok === 'luar'" class="space-y-4">
+                          <div
+                            class="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
+                          >
+                            <p>
+                              Kamu di luar area kantor. Lokasi aktual tetap
+                              direkam. Pilih kondisimu:
+                            </p>
+                            <p x-show="alur === 'in'" class="mt-1 text-xs">
+                              WFH tetap wajib diajukan paling lambat H-1, jadi
+                              tidak bisa dipakai sebagai alasan di sini.
+                            </p>
+                          </div>
+                          <div class="space-y-2">
+                            <template x-for="p in pilihanLuarList" :key="p.id">
+                              <label
+                                class="flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3 text-sm"
+                                :class="pilihanLuar === p.id ? 'border-brand-500 bg-brand-50 dark:bg-brand-500/10' : 'border-gray-200 dark:border-gray-800'"
+                              >
+                                <input
+                                  type="radio"
+                                  name="pilihan-luar"
+                                  class="form-check mt-0.5 rounded-full"
+                                  :value="p.id"
+                                  x-model="pilihanLuar"
+                                />
+                                <span>
+                                  <span
+                                    class="block font-medium text-gray-800 dark:text-white/90"
+                                    x-text="p.judul"
+                                  ></span>
+                                  <span
+                                    class="block text-xs text-gray-500 dark:text-gray-400"
+                                    x-text="p.desc"
+                                  ></span>
+                                </span>
+                              </label>
+                            </template>
+                          </div>
+
+                          <button
+                            x-show="pilihanLuar === 'sekitar'"
+                            type="button"
+                            class="btn-primary w-full"
+                            @click="cekLokasi()"
+                          >
+                            Cek ulang lokasi
+                          </button>
+
+                          <div
+                            x-show="pilihanLuar === 'radius'"
+                            class="space-y-4"
+                          >
+                            <div>
+                              <label class="form-label" for="alasan-luar"
+                                >Alasan di luar area</label
+                              >
+                              <select
+                                id="alasan-luar"
+                                class="form-select"
+                                x-model="luar.alasan"
+                              >
+                                <option value="">Pilih alasan</option>
+                                <template x-for="a in alasanLuar" :key="a">
+                                  <option :value="a" x-text="a"></option>
+                                </template>
+                              </select>
+                              <p
+                                x-show="salah.luarAlasan"
+                                class="mt-1 text-xs text-red-600"
+                                x-text="salah.luarAlasan"
+                              ></p>
+                            </div>
+                            <div>
+                              <label class="form-label" for="ket-luar"
+                                >Keterangan</label
+                              >
+                              <textarea
+                                id="ket-luar"
+                                rows="2"
+                                class="form-textarea"
+                                placeholder="Contoh: meeting dengan klien di BWI Jakarta"
+                                x-model="luar.ket"
+                              ></textarea>
+                              <p
+                                x-show="salah.luarKet"
+                                class="mt-1 text-xs text-red-600"
+                                x-text="salah.luarKet"
+                              ></p>
+                            </div>
+                            <div>
+                              <label class="form-label" for="bukti-luar"
+                                >Bukti foto</label
+                              >
+                              <input
+                                id="bukti-luar"
+                                type="file"
+                                accept="image/*"
+                                class="form-file"
+                                @change="luar.bukti = $event.target.files[0]?.name || ''"
+                              />
+                              <p
+                                x-show="salah.luarBukti"
+                                class="mt-1 text-xs text-red-600"
+                                x-text="salah.luarBukti"
+                              ></p>
+                            </div>
+                            <button
+                              type="button"
+                              class="btn-primary w-full"
+                              @click="lanjutSelfie()"
+                            >
+                              Lanjut ambil foto
+                            </button>
+                          </div>
+
+                          <a
+                            x-show="pilihanLuar === 'pulang'"
+                            :href="linkLupaOutHariIni"
+                            class="btn-primary w-full"
+                            >Lapor Lupa Clock Out</a
+                          >
+                        </div>
+                      </div>
+
+                      <!-- ===== Langkah 2: Foto wajah ===== -->
+                      <div x-show="langkah === 'selfie'" class="mt-5 space-y-4">
+                        <div
+                          class="relative mx-auto aspect-[4/3] w-full max-w-sm overflow-hidden rounded-xl bg-gray-900"
+                        >
+                          <div
+                            x-show="foto === ''"
+                            class="absolute inset-0 flex flex-col items-center justify-center gap-3"
+                          >
+                            <span
+                              class="h-36 w-28 rounded-[50%] border-2 border-dashed border-white/60"
+                            ></span>
+                            <span class="text-xs text-white/70"
+                              >Posisikan wajah di dalam bingkai</span
+                            >
+                          </div>
+                          <div
+                            x-show="foto === 'memuat'"
+                            class="absolute inset-0 flex items-center justify-center gap-3 text-sm text-white/80"
+                          >
+                            <span
+                              class="size-5 animate-spin rounded-full border-2 border-white border-t-transparent"
+                            ></span>
+                            Membuka kamera…
+                          </div>
+                          <div
+                            x-show="foto === 'gagal'"
+                            class="absolute inset-0 flex items-center justify-center text-sm text-white/70"
+                          >
+                            Kamera tidak tersedia
+                          </div>
+                          <div
+                            x-show="foto === 'ok'"
+                            class="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-brand-400 to-brand-700"
+                          >
+                            <span
+                              class="flex size-24 items-center justify-center rounded-full bg-white/20 text-3xl font-semibold text-white"
+                              x-text="$store.auth.user.initials"
+                            ></span>
+                            <span
+                              class="absolute right-0 bottom-0 left-0 bg-black/50 px-3 py-1.5 text-xs text-white"
+                              x-text="tanggal + ' · ' + jam + ' · ' + lokasiSekarang"
+                            ></span>
+                          </div>
+                        </div>
+
+                        <div
+                          x-show="foto === 'gagal'"
+                          class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-500/15 dark:text-red-400"
+                        >
+                          <p>
+                            Kamera tidak bisa dibuka. Izinkan akses kamera
+                            untuk situs ini di browser, lalu coba lagi.
+                          </p>
+                          <p class="mt-1">
+                            Tetap gagal?
+                            <a
+                              :href="linkKendalaKamera"
+                              class="font-medium underline"
+                              >Lapor kendala</a
+                            >
+                          </p>
+                        </div>
+
+                        <button
+                          x-show="foto === '' || foto === 'gagal'"
+                          type="button"
+                          class="btn-primary w-full"
+                          @click="ambilFoto()"
+                          x-text="foto === 'gagal' ? 'Coba lagi' : 'Ambil foto'"
+                        ></button>
+                        <div
+                          x-show="foto === 'ok'"
+                          class="grid grid-cols-2 gap-3"
+                        >
+                          <button
+                            type="button"
+                            class="btn-outline"
+                            @click="ambilFoto()"
+                          >
+                            Foto ulang
+                          </button>
+                          <button
+                            type="button"
+                            class="btn-primary"
+                            @click="lanjutIsian()"
+                          >
+                            Lanjut
+                          </button>
+                        </div>
+                        <p
+                          class="text-center text-xs text-gray-500 dark:text-gray-400"
+                        >
+                          Foto hanya bisa dilihat kamu dan HR.
+                        </p>
+                      </div>
+
+                      <!-- ===== Langkah 3: Isian ===== -->
+                      <div x-show="langkah === 'isian'" class="mt-5 space-y-4">
+                        <!-- Clock In: rencana (opsional) -->
+                        <template x-if="alur === 'in'">
+                          <div class="space-y-4">
+                            <div>
+                              <label class="form-label" for="rencana"
+                                >Rencana aktivitas hari ini
+                                <span class="font-normal text-gray-400"
+                                  >(opsional)</span
+                                ></label
+                              >
+                              <textarea
+                                id="rencana"
+                                rows="3"
+                                class="form-textarea"
+                                placeholder="Contoh: menyelesaikan rekap absensi November"
+                                x-model="rencana"
+                              ></textarea>
+                              <p class="form-hint">
+                                Boleh dikosongkan. Hasil kerja wajib diisi saat
+                                Clock Out.
+                              </p>
+                            </div>
+                            <div
+                              x-show="kirim === 'gagal'"
+                              class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-500/15 dark:text-red-400"
+                            >
+                              Koneksi terputus, data belum terkirim. Coba kirim
+                              lagi.
+                            </div>
+                            <button
+                              type="button"
+                              class="btn-primary w-full"
+                              :disabled="kirim === 'mengirim'"
+                              @click="kirimData()"
+                              x-text="kirim === 'mengirim' ? 'Mengirim…' : kirim === 'gagal' ? 'Kirim ulang' : 'Kirim Clock In'"
+                            ></button>
+                          </div>
+                        </template>
+
+                        <!-- Clock Out: hasil (wajib) + alasan pulang awal -->
+                        <template x-if="alur === 'out'">
+                          <div class="space-y-4">
+                            <div>
+                              <label class="form-label" for="hasil"
+                                >Hasil aktivitas hari ini</label
+                              >
+                              <p
+                                x-show="masuk?.rencana"
+                                class="mb-2 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:bg-white/5 dark:text-gray-400"
+                              >
+                                Rencana tadi pagi:
+                                <span x-text="masuk?.rencana"></span>
+                              </p>
+                              <textarea
+                                id="hasil"
+                                rows="3"
+                                class="form-textarea"
+                                placeholder="Apa saja yang selesai dikerjakan hari ini?"
+                                x-model="hasil"
+                              ></textarea>
+                              <p
+                                x-show="salah.hasil"
+                                class="mt-1 text-xs text-red-600"
+                                x-text="salah.hasil"
+                              ></p>
+                            </div>
+
+                            <!-- PRE 7 revisi 2 Bagian 3: hasil kerja = log WFH -->
+                            <div
+                              x-show="sk.wfh"
+                              class="space-y-2 rounded-lg bg-sky-50 px-4 py-3 dark:bg-sky-500/15"
+                            >
+                              <p class="text-sm text-sky-700 dark:text-sky-400">
+                                Hari ini WFH: hasil kerja di atas sekaligus jadi
+                                log WFH kamu, tidak perlu diisi dua kali.
+                              </p>
+                              <label class="form-label" for="lampiran-wfh"
+                                >Lampiran hasil kerja
+                                <span class="font-normal text-gray-400"
+                                  >(opsional)</span
+                                ></label
+                              >
+                              <input
+                                id="lampiran-wfh"
+                                type="file"
+                                class="form-file"
+                              />
+                            </div>
+
+                            <div
+                              x-show="pulangAwal"
+                              class="space-y-4 rounded-xl border border-amber-200 p-4 dark:border-amber-500/30"
+                            >
+                              <p
+                                class="text-sm font-medium text-amber-800 dark:text-amber-300"
+                              >
+                                Kamu pulang sebelum jadwal (17:00). Isi alasan
+                                dan bukti. Statusmu akan tercatat Pulang Awal
+                                dan HR mendapat info.
+                              </p>
+                              <div>
+                                <label class="form-label" for="alasan-awal"
+                                  >Alasan pulang awal</label
+                                >
+                                <select
+                                  id="alasan-awal"
+                                  class="form-select"
+                                  x-model="awal.alasan"
+                                >
+                                  <option value="">Pilih alasan</option>
+                                  <template x-for="a in alasanAwal" :key="a">
+                                    <option :value="a" x-text="a"></option>
+                                  </template>
+                                </select>
+                                <p
+                                  x-show="salah.awalAlasan"
+                                  class="mt-1 text-xs text-red-600"
+                                  x-text="salah.awalAlasan"
+                                ></p>
+                              </div>
+                              <div>
+                                <label class="form-label" for="ket-awal"
+                                  >Keterangan</label
+                                >
+                                <textarea
+                                  id="ket-awal"
+                                  rows="2"
+                                  class="form-textarea"
+                                  x-model="awal.ket"
+                                ></textarea>
+                                <p
+                                  x-show="salah.awalKet"
+                                  class="mt-1 text-xs text-red-600"
+                                  x-text="salah.awalKet"
+                                ></p>
+                              </div>
+                              <div>
+                                <label class="form-label" for="bukti-awal"
+                                  >Bukti foto</label
+                                >
+                                <input
+                                  id="bukti-awal"
+                                  type="file"
+                                  accept="image/*"
+                                  class="form-file"
+                                  @change="awal.bukti = $event.target.files[0]?.name || ''"
+                                />
+                                <p
+                                  x-show="salah.awalBukti"
+                                  class="mt-1 text-xs text-red-600"
+                                  x-text="salah.awalBukti"
+                                ></p>
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              class="btn-primary w-full"
+                              @click="periksaIsian()"
+                            >
+                              Lanjut ke konfirmasi
+                            </button>
+                          </div>
+                        </template>
+                      </div>
+
+                      <!-- ===== Berhasil ===== -->
+                      <div
+                        x-show="langkah === 'sukses'"
+                        class="mt-6 flex flex-col items-center gap-3 text-center"
+                      >
+                        <span
+                          class="flex size-14 items-center justify-center rounded-full bg-green-100 text-green-600 dark:bg-green-500/15 dark:text-green-400"
+                        >
+                          <svg
+                            class="size-7"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2.5"
+                          >
+                            <path
+                              d="M5 12.5l4.5 4.5L19 7"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                            />
+                          </svg>
+                        </span>
+                        <p
+                          class="text-lg font-semibold text-gray-800 dark:text-white/90"
+                          x-text="'Berhasil ' + judulAlur"
+                        ></p>
+                        <template x-if="alur === 'in' && masuk">
+                          <div class="flex flex-col items-center gap-2">
+                            <p
+                              class="text-3xl font-semibold text-gray-800 dark:text-white/90"
+                              x-text="masuk.jam"
+                            ></p>
+                            <div class="flex flex-wrap justify-center gap-2">
+                              <span
+                                class="badge"
+                                :class="warnaStatus(masuk.status)"
+                                x-text="masuk.status"
+                              ></span>
+                              <span
+                                x-show="masuk.luarArea"
+                                class="badge badge-amber"
+                                >Di luar area</span
+                              >
+                            </div>
+                            <p
+                              class="text-xs text-gray-500 dark:text-gray-400"
+                              x-text="masuk.lokasi"
+                            ></p>
+                            <p
+                              x-show="masuk.luarArea"
+                              class="mt-1 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:bg-white/5 dark:text-gray-400"
+                            >
+                              Menunggu verifikasi HR (alasan, bukti, dan lokasi
+                              sudah terkirim). Clock Out nanti tetap bisa.
+                            </p>
+                          </div>
+                        </template>
+                        <template x-if="alur === 'out' && pulang">
+                          <div class="flex flex-col items-center gap-2">
+                            <p
+                              class="text-3xl font-semibold text-gray-800 dark:text-white/90"
+                              x-text="pulang.jam"
+                            ></p>
+                            <div class="flex flex-wrap justify-center gap-2">
+                              <span
+                                class="badge"
+                                :class="warnaStatus(pulang.status)"
+                                x-text="pulang.status"
+                              ></span>
+                              <span
+                                x-show="pulang.luarRadius"
+                                class="badge badge-amber"
+                                >Di luar area</span
+                              >
+                            </div>
+                            <p
+                              class="text-xs text-gray-500 dark:text-gray-400"
+                              x-text="pulang.lokasi"
+                            ></p>
+                            <p
+                              x-show="pulang.luarRadius"
+                              class="mt-1 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:bg-white/5 dark:text-gray-400"
+                            >
+                              Menunggu verifikasi HR (alasan, bukti, dan lokasi
+                              sudah terkirim).
+                            </p>
+                            <p
+                              x-show="pulang.infoHR"
+                              class="mt-1 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:bg-white/5 dark:text-gray-400"
+                            >
+                              Info pulang awal sudah dikirim ke HR: alasan dan
+                              bukti. Tidak perlu persetujuan.
+                            </p>
+                          </div>
+                        </template>
+                        <button
+                          type="button"
+                          class="mt-2 btn-primary w-full max-w-xs"
+                          @click="tutupAlur()"
+                        >
+                          Selesai
+                        </button>
+                      </div>
+
+                      <!-- ===== Modal konfirmasi Clock Out ===== -->
+                      <div
+                        x-cloak
+                        x-show="konfirmasi"
+                        class="fixed inset-0 z-999999 flex items-center justify-center bg-gray-900/50 p-4"
+                        @keydown.escape.window="konfirmasi && kirim !== 'mengirim' && tutupAlur()"
+                      >
+                        <div
+                          class="w-full max-w-md card bg-white card-body dark:bg-gray-900"
+                        >
+                          <h2
+                            class="text-lg font-semibold text-gray-800 dark:text-white/90"
+                          >
+                            Konfirmasi Clock Out
+                          </h2>
+                          <dl class="mt-4 space-y-3 text-sm">
+                            <div class="flex justify-between gap-4">
+                              <dt class="text-gray-500 dark:text-gray-400">
+                                Jam pulang
+                              </dt>
+                              <dd
+                                class="font-medium text-gray-800 dark:text-white/90"
+                                x-text="jam"
+                              ></dd>
+                            </div>
+                            <div class="flex justify-between gap-4">
+                              <dt class="text-gray-500 dark:text-gray-400">
+                                Lokasi
+                              </dt>
+                              <dd
+                                class="text-end font-medium text-gray-800 dark:text-white/90"
+                                x-text="lokasiSekarang"
+                              ></dd>
+                            </div>
+                            <div
+                              x-show="pulangAwal"
+                              class="flex justify-between gap-4"
+                            >
+                              <dt class="text-gray-500 dark:text-gray-400">
+                                Pulang awal
+                              </dt>
+                              <dd
+                                class="text-end font-medium text-gray-800 dark:text-white/90"
+                                x-text="awal.alasan"
+                              ></dd>
+                            </div>
+                            <div>
+                              <dt class="text-gray-500 dark:text-gray-400">
+                                Hasil aktivitas
+                              </dt>
+                              <dd
+                                class="mt-1 line-clamp-3 text-gray-800 dark:text-white/90"
+                                x-text="hasil"
+                              ></dd>
+                            </div>
+                          </dl>
+                          <div
+                            x-show="kirim === 'gagal'"
+                            class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-500/15 dark:text-red-400"
+                          >
+                            Koneksi terputus, data belum terkirim. Coba lagi.
+                          </div>
+                          <p class="mt-4 text-xs text-gray-500 dark:text-gray-400">
+                            Batal: kamu kembali ke halaman Presensi dan belum
+                            Clock Out.
+                          </p>
+                          <div class="mt-4 flex justify-end gap-3">
+                            <button
+                              type="button"
+                              class="btn-outline"
+                              :disabled="kirim === 'mengirim'"
+                              @click="tutupAlur()"
+                            >
+                              Batal
+                            </button>
+                            <button
+                              type="button"
+                              class="btn-primary"
+                              :disabled="kirim === 'mengirim'"
+                              @click="kirimData()"
+                              x-text="kirim === 'mengirim' ? 'Mengirim…' : kirim === 'gagal' ? 'Kirim ulang' : 'Ya, Clock Out'"
+                            ></button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+              </div>
+
+              <!-- ============ Kolom kanan ============ -->
+              <div class="col-span-12 space-y-4 md:space-y-6 lg:col-span-5">
+                <!-- Ringkasan hari ini -->
+                <div class="card card-body">
+                  <h2 class="mb-4 card-title">Hari ini</h2>
+                  <ol class="space-y-4">
+                    <li class="flex gap-3">
+                      <span
+                        class="mt-1 size-2.5 shrink-0 rounded-full"
+                        :class="masuk ? 'bg-green-500' : 'bg-gray-300'"
+                      ></span>
+                      <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <p
+                            class="text-sm font-medium text-gray-800 dark:text-white/90"
+                          >
+                            Clock In
+                          </p>
+                          <span
+                            x-show="masuk"
+                            class="badge"
+                            :class="warnaStatus(masuk?.status)"
+                            x-text="masuk?.status"
+                          ></span>
+                          <span
+                            x-show="masuk?.luarArea"
+                            class="badge badge-amber"
+                            >Di luar area · menunggu HR</span
+                          >
+                        </div>
+                        <p
+                          class="text-xs text-gray-500 dark:text-gray-400"
+                          x-text="masuk ? masuk.jam + ' · ' + masuk.lokasi : 'Belum'"
+                        ></p>
+                        <p
+                          x-show="masuk"
+                          class="mt-1 text-xs text-gray-500 dark:text-gray-400"
+                        >
+                          Rencana:
+                          <span
+                            x-text="masuk?.rencana || 'tidak diisi'"
+                          ></span>
+                        </p>
+                      </div>
+                    </li>
+                    <li class="flex gap-3">
+                      <span
+                        class="mt-1 size-2.5 shrink-0 rounded-full"
+                        :class="pulang ? 'bg-green-500' : 'bg-gray-300'"
+                      ></span>
+                      <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <p
+                            class="text-sm font-medium text-gray-800 dark:text-white/90"
+                          >
+                            Clock Out
+                          </p>
+                          <span
+                            x-show="pulang"
+                            class="badge"
+                            :class="warnaStatus(pulang?.status)"
+                            x-text="pulang?.status"
+                          ></span>
+                          <span
+                            x-show="pulang?.luarRadius"
+                            class="badge badge-amber"
+                            >Di luar area</span
+                          >
+                        </div>
+                        <p
+                          class="text-xs text-gray-500 dark:text-gray-400"
+                          x-text="pulang ? pulang.jam + ' · ' + pulang.lokasi : 'Belum'"
+                        ></p>
+                        <p
+                          x-show="pulang"
+                          class="mt-1 text-xs text-gray-500 dark:text-gray-400"
+                        >
+                          Hasil: <span x-text="pulang?.hasil"></span>
+                        </p>
+                      </div>
+                    </li>
+                  </ol>
+                </div>
+
+                <div class="proto-note space-y-2 text-xs leading-5">
+                  <p>
+                    <strong>Catatan Aktivitas</strong> sekarang menyatu di
+                    sini: rencana (opsional) saat Clock In, hasil kerja (wajib)
+                    saat Clock Out.
+                  </p>
+                  <p>
+                    <strong>Akhir hari:</strong> kalau sudah Clock In tapi
+                    belum Clock Out dan belum lapor, hari itu ditandai Belum
+                    Clock Out. Besoknya muncul peringatan seperti skenario
+                    "Kemarin lupa Clock Out".
+                  </p>
+                  <p>
+                    Jam dicatat dari server, bukan dari HP. Lokasi, kamera,
+                    dan koneksi di halaman ini hanya simulasi.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  <script defer src="bundle.js"></script></body>
+</html>

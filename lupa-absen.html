@@ -1,0 +1,1104 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kendala / Lupa Absen | Kehadiran Karyawan</title>
+  <link rel="icon" href="favicon.ico"><link href="style.css" rel="stylesheet"></head>
+  <!-- Layar 7 · PRS4 Catatan Kendala / Lupa Absen (alur PRE 5 revisi 5) -->
+  <body
+    x-data="{ page: 'lupa-absen', loaded: true, darkMode: false, sidebarToggle: false }"
+    x-init="darkMode = JSON.parse(localStorage.getItem('darkMode')) ?? false; $watch('darkMode', value => localStorage.setItem('darkMode', JSON.stringify(value)))"
+    :class="{ 'dark bg-gray-900': darkMode === true }"
+  >
+    <div
+  x-show="loaded"
+  x-init="window.addEventListener('DOMContentLoaded', () => {setTimeout(() => loaded = false, 500)})"
+  class="fixed top-0 left-0 z-999999 flex h-screen w-screen items-center justify-center bg-white dark:bg-black"
+>
+  <div
+    class="h-16 w-16 animate-spin rounded-full border-4 border-solid border-brand-500 border-t-transparent"
+  ></div>
+</div>
+
+    <!--
+  Penjaga akses (RBAC4): kalau peran yang login tidak boleh membuka halaman ini,
+  arahkan ke akses-ditolak.html. Daftar peran per halaman ada di pages.js.
+  Di aplikasi asli, pengecekan ini WAJIB juga ada di backend.
+-->
+<div hidden x-init="$store.auth.guardPage(page)"></div>
+
+
+    <div class="flex h-screen overflow-hidden">
+      <!-- Lewati sidebar (pembaca layar) -->
+<a class="sr-only" href="#main-content">Lewati ke konten utama</a>
+
+<!-- Latar gelap saat sidebar terbuka di HP -->
+<div
+  x-cloak
+  x-show="sidebarToggle"
+  class="fixed inset-0 z-99 bg-gray-900/50 backdrop-blur-xs xl:hidden"
+  aria-hidden="true"
+  @click="sidebarToggle = false"
+  x-transition.opacity
+></div>
+
+<aside
+  x-cloak
+  :class="sidebarToggle ? 'translate-x-0 xl:w-22.5' : '-translate-x-full'"
+  class="sidebar fixed top-0 left-0 z-9999 flex h-screen w-72.5 flex-col border-r border-gray-200 bg-white px-5 transition-all duration-300 xl:static xl:translate-x-0 dark:border-gray-800 dark:bg-black"
+  @click.outside="if (window.innerWidth < 1280) sidebarToggle = false"
+  aria-label="Navigasi samping"
+>
+  <!-- Logo -->
+  <div
+    :class="sidebarToggle ? 'xl:justify-center' : 'justify-between'"
+    class="sidebar-header flex items-center gap-2 pt-5 pb-7"
+  >
+    <a :href="$store.auth.home" class="flex items-center gap-3">
+      <span
+        class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-500 text-white"
+      >
+        <svg
+          class="size-6"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="M12 7.5V12l3 2" />
+        </svg>
+      </span>
+      <span class="logo" :class="sidebarToggle ? 'xl:hidden' : ''">
+        <span
+          class="block text-base leading-5 font-semibold text-gray-800 dark:text-white/90"
+          >Kehadiran</span
+        >
+        <span class="block text-xs text-gray-500 dark:text-gray-400"
+          >Aplikasi Karyawan</span
+        >
+      </span>
+    </a>
+  </div>
+
+  <!-- Menu: dibangun dari src/js/components/absensi/pages.js sesuai peran -->
+  <div
+    class="no-scrollbar flex flex-1 flex-col overflow-y-auto duration-300 ease-linear"
+  >
+    <nav aria-label="Menu utama">
+      <template
+        x-for="grp in $store.nav.menuFor($store.auth.role)"
+        :key="grp.name"
+      >
+        <div class="mb-5">
+          <h3 class="mb-2 text-xs leading-5 text-gray-400 uppercase">
+            <span
+              class="menu-group-title"
+              :class="sidebarToggle ? 'xl:hidden' : ''"
+              x-text="grp.name"
+            ></span>
+            <span
+              class="menu-group-icon text-center"
+              :class="sidebarToggle ? 'xl:block hidden' : 'hidden'"
+              >•••</span
+            >
+          </h3>
+          <ul class="flex flex-col gap-1">
+            <template x-for="item in grp.items" :key="item.key">
+              <li>
+                <a
+                  :href="item.href"
+                  class="group menu-item"
+                  :class="$store.nav.isActive(item, page) ? 'menu-item-active' : 'menu-item-inactive'"
+                  :aria-current="$store.nav.isActive(item, page) ? 'page' : null"
+                  :title="item.label"
+                >
+                  <svg
+                    class="size-6 shrink-0"
+                    :class="$store.nav.isActive(item, page) ? 'menu-item-icon-active' : 'menu-item-icon-inactive'"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    x-html="item.icon"
+                  ></svg>
+                  <span
+                    class="menu-item-text"
+                    :class="sidebarToggle ? 'xl:hidden' : ''"
+                    x-text="item.label"
+                  ></span>
+                  <span
+                    x-show="item.badge"
+                    class="menu-item-text ms-auto rounded-full bg-red-500 px-2 py-0.5 text-xs font-medium text-white"
+                    :class="sidebarToggle ? 'xl:hidden' : ''"
+                    x-text="item.badge"
+                  ></span>
+                </a>
+              </li>
+            </template>
+          </ul>
+        </div>
+      </template>
+    </nav>
+  </div>
+
+  <!-- Info prototipe -->
+  <div :class="sidebarToggle ? 'xl:hidden' : ''" class="pt-1 pb-5">
+    <div class="rounded-2xl bg-gray-50 px-4 py-4 text-center dark:bg-white/3">
+      <p class="text-sm font-medium text-gray-800 dark:text-white/90">
+        Prototipe v1
+      </p>
+      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+        Semua data di sini fiktif. Ganti peran lewat tombol
+        <span class="font-medium">Mode demo</span> di atas.
+      </p>
+      <a href="peta-halaman.html" class="mt-3 inline-block text-xs text-link"
+        >Lihat semua halaman</a
+      >
+    </div>
+  </div>
+</aside>
+
+
+      <div
+        class="relative flex flex-1 flex-col overflow-x-hidden overflow-y-auto"
+      >
+        <!-- Header aplikasi -->
+<header
+  class="sticky top-0 z-50 flex w-full flex-col border-b border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"
+>
+  <div
+    class="flex items-center justify-between gap-3 px-4 py-3 xl:px-6 xl:py-4"
+  >
+    <!-- Kiri: tombol sidebar + logo (HP) -->
+    <div class="flex items-center gap-3">
+      <button
+        type="button"
+        @click.stop="sidebarToggle = !sidebarToggle"
+        aria-label="Buka/tutup menu"
+        class="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-gray-300 text-gray-500 shadow-theme-xs transition-colors hover:bg-gray-50 hover:text-gray-800 lg:size-11 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700/50 dark:hover:text-white"
+      >
+        <svg
+          class="size-5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+        >
+          <path d="M4 6h16M4 12h10M4 18h16" />
+        </svg>
+      </button>
+
+      <a :href="$store.auth.home" class="flex items-center gap-2 xl:hidden">
+        <span
+          class="flex size-8 items-center justify-center rounded-lg bg-brand-500 text-white"
+        >
+          <svg
+            class="size-5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+          >
+            <circle cx="12" cy="12" r="8.5" />
+            <path d="M12 7.5V12l3 2" />
+          </svg>
+        </span>
+        <span
+          class="hidden text-base font-semibold text-gray-800 2xsm:inline dark:text-white/90"
+          >Kehadiran</span
+        >
+      </a>
+    </div>
+
+    <!-- Kanan -->
+    <div class="flex items-center gap-2 sm:gap-3">
+      <div class="hidden md:block">
+        <!-- Mode demo: ganti peran tanpa logout. Tidak ada di aplikasi asli. -->
+<label
+  class="flex items-center gap-2 rounded-lg border border-dashed border-amber-300 bg-amber-50 py-1 ps-3 pe-1 dark:border-amber-500/30 dark:bg-amber-500/10"
+>
+  <span
+    class="text-xs font-medium whitespace-nowrap text-amber-700 dark:text-amber-400"
+    >Mode demo · lihat sebagai</span
+  >
+  <select
+    class="h-8 rounded-md border-0 bg-white py-0 ps-2 pe-8 text-sm font-medium text-gray-800 shadow-theme-xs focus:ring-2 focus:ring-brand-500/20 dark:bg-gray-900 dark:text-white/90"
+    @change="$store.auth.login($event.target.value)"
+  >
+    <template x-for="(r, key) in $store.auth.roles" :key="key">
+      <option
+        :value="key"
+        x-text="r.label"
+        :selected="key === $store.auth.role"
+      ></option>
+    </template>
+  </select>
+</label>
+
+      </div>
+
+      <!-- Theme Toggle Button -->
+<button
+  type="button"
+  @click.prevent="darkMode = !darkMode; document.documentElement.classList.toggle('dark', darkMode); localStorage.setItem('darkMode', JSON.stringify(darkMode))"
+  class="relative inline-flex size-11 shrink-0 items-center justify-center rounded-[10px] border border-gray-300 bg-transparent text-gray-700 shadow-theme-xs transition-all select-none hover:bg-gray-50 hover:text-gray-800 focus-visible:ring-3 focus-visible:ring-gray-300/50 focus-visible:outline-hidden active:translate-y-px dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700/50 dark:hover:text-white"
+  aria-label="Toggle theme"
+>
+  <!-- Sun Icon (Dark Mode) -->
+  <svg
+    x-cloak
+    x-show="darkMode"
+    class="size-auto!"
+    xmlns="http://www.w3.org/2000/svg"
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+  >
+    <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.5" />
+    <path
+      d="M12 2v2m0 16v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M2 12h2m16 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+    />
+  </svg>
+
+  <!-- Moon Icon (Light Mode) -->
+  <svg
+    x-cloak
+    x-show="!darkMode"
+    class="size-auto!"
+    xmlns="http://www.w3.org/2000/svg"
+    width="20"
+    height="20"
+    viewBox="0 0 20 20"
+    fill="none"
+  >
+    <path
+      d="M6.247 6.668a6.668 6.668 0 0011.207 4.885A7.708 7.708 0 118.03 2.129a6.645 6.645 0 00-1.783 4.54z"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </svg>
+</button>
+<!-- Lonceng notifikasi (NTF1) -->
+      <div
+        class="relative"
+        x-data="{ open: false }"
+        @click.outside="open = false"
+      >
+        <button
+          type="button"
+          @click="open = !open"
+          aria-label="Notifikasi"
+          class="relative inline-flex size-11 items-center justify-center rounded-lg border border-gray-300 text-gray-700 shadow-theme-xs transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700/50"
+        >
+          <svg
+            class="size-5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+            <path d="M10 21a2 2 0 0 0 4 0" />
+          </svg>
+          <span
+            x-show="$store.notif.unread($store.auth.role) > 0"
+            class="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-red-500 text-xs font-medium text-white"
+            x-text="$store.notif.unread($store.auth.role)"
+          ></span>
+        </button>
+
+        <div
+          x-cloak
+          x-show="open"
+          x-transition
+          class="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-gray-200 bg-white p-3 shadow-theme-lg dark:border-gray-800 dark:bg-gray-900"
+        >
+          <div
+            class="mb-2 flex items-center justify-between border-b border-gray-100 px-2 pb-3 dark:border-gray-800"
+          >
+            <p class="text-sm font-semibold text-gray-800 dark:text-white/90">
+              Notifikasi
+            </p>
+            <a href="notifikasi.html" class="text-xs text-link">Lihat semua</a>
+          </div>
+          <ul class="flex flex-col gap-1">
+            <template
+              x-for="(n, i) in $store.notif.list($store.auth.role).slice(0, 3)"
+              :key="i"
+            >
+              <li>
+                <a
+                  :href="n.href"
+                  class="flex gap-3 rounded-lg px-2 py-2.5 hover:bg-gray-50 dark:hover:bg-white/5"
+                >
+                  <span
+                    class="mt-1.5 size-2 shrink-0 rounded-full"
+                    :class="n.baru ? 'bg-brand-500' : 'bg-transparent'"
+                  ></span>
+                  <span class="min-w-0">
+                    <span
+                      class="block text-sm font-medium text-gray-800 dark:text-white/90"
+                      x-text="n.judul"
+                    ></span>
+                    <span
+                      class="block text-xs text-gray-500 dark:text-gray-400"
+                      x-text="n.isi"
+                    ></span>
+                    <span
+                      class="mt-1 block text-xs text-gray-400"
+                      x-text="n.waktu"
+                    ></span>
+                  </span>
+                </a>
+              </li>
+            </template>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Menu pengguna -->
+      <div
+        class="relative"
+        x-data="{ open: false }"
+        @click.outside="open = false"
+      >
+        <button
+          type="button"
+          @click="open = !open"
+          class="flex items-center gap-2 text-gray-700 dark:text-gray-300"
+          aria-label="Menu pengguna"
+        >
+          <span
+            class="flex size-11 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-600 dark:bg-brand-500/15 dark:text-brand-400"
+            x-text="$store.auth.user.initials"
+          ></span>
+          <span class="hidden text-start lg:block">
+            <span
+              class="block text-sm font-medium text-gray-800 dark:text-white/90"
+              x-text="$store.auth.user.name"
+            ></span>
+            <span
+              class="block text-xs text-gray-500 dark:text-gray-400"
+              x-text="$store.auth.roleLabel"
+            ></span>
+          </span>
+          <svg
+            class="hidden size-4 text-gray-500 transition-transform lg:block"
+            :class="open ? 'rotate-180' : ''"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+          >
+            <path d="m5 7.5 5 5 5-5" />
+          </svg>
+        </button>
+
+        <div
+          x-cloak
+          x-show="open"
+          x-transition
+          class="absolute right-0 mt-2 w-64 rounded-2xl border border-gray-200 bg-white p-3 shadow-theme-lg dark:border-gray-800 dark:bg-gray-900"
+        >
+          <div class="px-3 py-2">
+            <p
+              class="text-sm font-medium text-gray-800 dark:text-white/90"
+              x-text="$store.auth.user.name"
+            ></p>
+            <p
+              class="text-xs text-gray-500 dark:text-gray-400"
+              x-text="$store.auth.user.email"
+            ></p>
+            <span
+              class="mt-2 badge badge-blue"
+              x-text="$store.auth.roleLabel"
+            ></span>
+          </div>
+          <div class="my-2 h-px bg-gray-100 dark:bg-gray-800"></div>
+          <a
+            href="profil.html"
+            class="flex rounded-lg px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
+            >Profil & ganti password</a
+          >
+          <a
+            href="notifikasi.html"
+            class="flex rounded-lg px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
+            >Notifikasi</a
+          >
+          <div class="my-2 h-px bg-gray-100 dark:bg-gray-800"></div>
+          <!-- AUTH2 Log Out -->
+          <a
+            href="index.html"
+            class="flex rounded-lg px-3 py-2 text-sm font-medium text-red-500 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
+            >Keluar</a
+          >
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mode demo di layar kecil -->
+  <div
+    class="border-t border-gray-100 px-4 py-2 md:hidden dark:border-gray-800"
+  >
+    <!-- Mode demo: ganti peran tanpa logout. Tidak ada di aplikasi asli. -->
+<label
+  class="flex items-center gap-2 rounded-lg border border-dashed border-amber-300 bg-amber-50 py-1 ps-3 pe-1 dark:border-amber-500/30 dark:bg-amber-500/10"
+>
+  <span
+    class="text-xs font-medium whitespace-nowrap text-amber-700 dark:text-amber-400"
+    >Mode demo · lihat sebagai</span
+  >
+  <select
+    class="h-8 rounded-md border-0 bg-white py-0 ps-2 pe-8 text-sm font-medium text-gray-800 shadow-theme-xs focus:ring-2 focus:ring-brand-500/20 dark:bg-gray-900 dark:text-white/90"
+    @change="$store.auth.login($event.target.value)"
+  >
+    <template x-for="(r, key) in $store.auth.roles" :key="key">
+      <option
+        :value="key"
+        x-text="r.label"
+        :selected="key === $store.auth.role"
+      ></option>
+    </template>
+  </select>
+</label>
+
+  </div>
+</header>
+
+
+        <main id="main-content">
+          <div
+            class="mx-auto max-w-(--breakpoint-2xl) p-4 pb-20 md:p-6 md:pb-6"
+            x-data="laporanPage"
+          >
+            <div class="mb-6">
+              <div class="flex flex-wrap items-center gap-2">
+                <h1
+                  class="text-xl font-semibold text-gray-800 dark:text-white/90"
+                >
+                  Kendala / Lupa Absen
+                </h1>
+                <span class="badge badge-gray">Layar 7 · PRS4</span>
+              </div>
+              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                Laporkan kalau lupa Clock In / Clock Out, atau ada kendala saat
+                memakai aplikasi.
+              </p>
+            </div>
+
+            <div class="mb-6 max-w-3xl proto-note">
+              Alur PRE 5 revisi 5. "Hari ini" di prototipe = Senin, 7 Des 2026,
+              jam server <strong x-text="now"></strong> (simulasi). Coba: Lupa
+              Clock In hari ini, Lupa Clock Out tanggal 4 Des, Lupa Clock Out
+              Sabtu 5 Des (hari libur, tapi ada Lembur disetujui), atau Ubah /
+              Batalkan laporan 3 Des yang masih Menunggu.
+            </div>
+
+            <div class="max-w-3xl">
+              <!-- ============ Laporan Saya ============ -->
+              <div
+                x-show="view === 'daftar' && pesan"
+                x-cloak
+                class="mb-4 rounded-lg bg-green-50 px-4 py-3 text-sm text-green-700 dark:bg-green-500/15 dark:text-green-400"
+                x-text="pesan"
+              ></div>
+              <div x-show="view === 'daftar'" class="overflow-hidden card">
+                <div class="card-header">
+                  <div>
+                    <h2 class="card-title">Laporan Saya</h2>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">
+                      Bulan ini:
+                      <span x-text="jumlahBulanIni"></span> laporan Clock In /
+                      Clock Out
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    class="btn-primary"
+                    @click="bukaForm()"
+                  >
+                    + Tambah Laporan
+                  </button>
+                </div>
+                <ul class="divide-y divide-gray-100 dark:divide-gray-800">
+                  <template x-for="l in laporan" :key="l.id">
+                    <li
+                      class="flex items-start justify-between gap-4 px-5 py-4 sm:px-6"
+                    >
+                      <div class="min-w-0 space-y-0.5">
+                        <p
+                          class="text-sm font-medium text-gray-800 dark:text-white/90"
+                        >
+                          <span x-text="jenisDari(l.jenis)?.label"></span> ·
+                          <span x-text="tglPendek(l.tgl)"></span>
+                        </p>
+                        <p
+                          class="text-xs text-gray-500 dark:text-gray-400"
+                          x-text="detail(l)"
+                        ></p>
+                        <p class="text-xs text-gray-500 dark:text-gray-400">
+                          Dikirim <span x-text="l.dikirim"></span> · ditangani
+                          <span x-text="l.ke"></span>
+                        </p>
+                        <p
+                          x-show="l.koreksi"
+                          class="text-xs text-amber-700 dark:text-amber-400"
+                          x-text="l.koreksi"
+                        ></p>
+                        <p
+                          x-show="l.tanggapan"
+                          class="text-xs text-green-700 dark:text-green-400"
+                          x-text="'Tanggapan: ' + l.tanggapan"
+                        ></p>
+                        <template x-for="e in l.riwayatEdit || []" :key="e">
+                          <p
+                            class="text-xs text-sky-700 dark:text-sky-400"
+                            x-text="e"
+                          ></p>
+                        </template>
+                        <p
+                          x-show="l.dibatalkan"
+                          class="text-xs text-gray-500 dark:text-gray-400"
+                          x-text="'Dibatalkan ' + l.dibatalkan"
+                        ></p>
+                        <div
+                          x-show="bisaUbah(l) && konfirmBatal !== l.id"
+                          class="flex gap-4 pt-1"
+                        >
+                          <button
+                            type="button"
+                            class="text-sm text-link"
+                            @click="bukaEdit(l)"
+                          >
+                            Ubah
+                          </button>
+                          <button
+                            type="button"
+                            class="text-sm font-medium text-red-600 dark:text-red-400"
+                            @click="konfirmBatal = l.id; pesan = ''"
+                          >
+                            Batalkan
+                          </button>
+                        </div>
+                        <div
+                          x-show="konfirmBatal === l.id"
+                          class="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-500/15 dark:text-red-400"
+                        >
+                          <p>
+                            Batalkan laporan ini? Laporan ditarik dari daftar
+                            <span x-text="l.ke"></span> dan tidak bisa dibuka
+                            lagi.
+                          </p>
+                          <div class="mt-2 flex gap-2">
+                            <button
+                              type="button"
+                              class="btn-outline px-3 py-1.5 text-xs"
+                              @click="konfirmBatal = null"
+                            >
+                              Tidak
+                            </button>
+                            <button
+                              type="button"
+                              class="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+                              @click="batalkan(l)"
+                            >
+                              Ya, batalkan
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="flex shrink-0 flex-col items-end gap-1">
+                        <span
+                          class="badge"
+                          :class="warnaStatus(l.status)"
+                          x-text="l.status"
+                        ></span>
+                        <span x-show="l.baru" class="badge badge-blue"
+                          >Baru</span
+                        >
+                      </div>
+                    </li>
+                  </template>
+                </ul>
+              </div>
+
+              <!-- ============ Tambah Laporan ============ -->
+              <form
+                x-cloak
+                x-show="view === 'form'"
+                class="card"
+                @submit.prevent="kirim()"
+                novalidate
+              >
+                <div class="card-header">
+                  <h2
+                    class="card-title"
+                    x-text="editId ? 'Ubah Laporan' : 'Tambah Laporan'"
+                  ></h2>
+                  <button
+                    type="button"
+                    class="text-sm text-link"
+                    @click="tutupForm()"
+                  >
+                    ← Laporan Saya
+                  </button>
+                </div>
+                <div class="space-y-6 card-body">
+                  <div
+                    x-show="(dariPresensi || dariRiwayat) && !editId"
+                    class="rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-600 dark:bg-brand-500/15 dark:text-brand-400"
+                  >
+                    Dibuka dari halaman
+                    <span
+                      x-text="dariRiwayat ? 'Riwayat Kehadiran' : 'Clock In / Clock Out'"
+                    ></span
+                    >. Jenis dan tanggal sudah terisi, tinggal dilengkapi.
+                  </div>
+
+                  <!-- Mode ubah: jenis & tanggal dikunci -->
+                  <div
+                    x-show="editId"
+                    class="rounded-lg border border-gray-200 px-4 py-3 text-sm dark:border-gray-800"
+                  >
+                    <p class="text-gray-800 dark:text-white/90">
+                      <strong x-text="jenisAktif?.label"></strong> ·
+                      <span x-text="f.tgl ? tglPanjang(f.tgl) : ''"></span>
+                    </p>
+                    <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      Jenis dan tanggal tidak bisa diubah. Salah jenis? Batalkan
+                      laporan ini lalu buat baru. Jam kirim tetap
+                      <span x-text="sedangDiedit?.dikirim"></span>, dan
+                      perubahanmu tercatat.
+                    </p>
+                  </div>
+
+                  <!-- Jenis laporan -->
+                  <div x-show="!editId">
+                    <p class="form-label">Jenis laporan</p>
+                    <template
+                      x-for="grup in ['Lupa Absen', 'Kendala']"
+                      :key="grup"
+                    >
+                      <div class="mt-3">
+                        <p
+                          class="mb-2 text-xs font-medium text-gray-500 uppercase dark:text-gray-400"
+                          x-text="grup"
+                        ></p>
+                        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <template x-for="j in grupJenis(grup)" :key="j.id">
+                            <label
+                              class="flex cursor-pointer items-start gap-3 rounded-lg border px-4 py-3"
+                              :class="f.jenis === j.id ? 'border-brand-500 bg-brand-50 dark:bg-brand-500/10' : 'border-gray-200 dark:border-gray-800'"
+                            >
+                              <input
+                                type="radio"
+                                name="jenis"
+                                class="form-check mt-0.5 rounded-full"
+                                :value="j.id"
+                                :checked="f.jenis === j.id"
+                                @change="pilihJenis(j.id)"
+                              />
+                              <span>
+                                <span
+                                  class="block text-sm font-medium text-gray-800 dark:text-white/90"
+                                  x-text="j.label"
+                                ></span>
+                                <span
+                                  class="block text-xs text-gray-500 dark:text-gray-400"
+                                  x-text="j.hint"
+                                ></span>
+                              </span>
+                            </label>
+                          </template>
+                        </div>
+                      </div>
+                    </template>
+                    <p
+                      x-show="salah.jenis"
+                      class="mt-2 text-xs text-red-600"
+                      x-text="salah.jenis"
+                    ></p>
+                  </div>
+
+                  <!-- Isian sesuai jenis -->
+                  <div
+                    x-show="f.jenis"
+                    class="grid grid-cols-1 gap-5 sm:grid-cols-2"
+                  >
+                    <div x-show="!editId">
+                      <label class="form-label" for="tgl"
+                        >Tanggal kejadian</label
+                      >
+                      <input
+                        id="tgl"
+                        type="date"
+                        class="form-input"
+                        :max="TODAY"
+                        x-model="f.tgl"
+                        @input="alertValid = ''"
+                      />
+                      <p
+                        x-show="salah.tgl"
+                        class="mt-1 text-xs text-red-600"
+                        x-text="salah.tgl"
+                      ></p>
+                    </div>
+                    <div x-show="bagian">
+                      <label
+                        class="form-label"
+                        for="jam"
+                        x-text="labelJam"
+                      ></label>
+                      <input
+                        id="jam"
+                        type="time"
+                        class="form-input"
+                        x-model="f.jam"
+                        @input="alertValid = ''"
+                      />
+                      <p
+                        x-show="salah.jam"
+                        class="mt-1 text-xs text-red-600"
+                        x-text="salah.jam"
+                      ></p>
+                    </div>
+                    <p
+                      x-show="infoTanggal"
+                      class="-mt-2 text-xs text-gray-500 sm:col-span-2 dark:text-gray-400"
+                      x-text="infoTanggal"
+                    ></p>
+
+                    <div x-show="jenisAktif?.kendala" class="sm:col-span-2">
+                      <label class="form-label" for="penyebab">Penyebab</label>
+                      <select
+                        id="penyebab"
+                        class="form-select"
+                        x-model="f.penyebab"
+                        @change="if (f.penyebab === 'kamera' && f.bukti?.tipe === 'selfie') f.bukti = null"
+                      >
+                        <option value="">Pilih penyebab</option>
+                        <template x-for="p in PENYEBAB" :key="p.id">
+                          <option
+                            :value="p.id"
+                            :selected="f.penyebab === p.id"
+                            x-text="p.label"
+                          ></option>
+                        </template>
+                      </select>
+                      <p
+                        x-show="salah.penyebab"
+                        class="mt-1 text-xs text-red-600"
+                        x-text="salah.penyebab"
+                      ></p>
+                      <p
+                        x-show="f.penyebab === 'gps'"
+                        class="mt-2 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:bg-white/5 dark:text-gray-400"
+                      >
+                        Lokasi yang terbaca ikut terlampir otomatis: 3.040&nbsp;m
+                        dari Kantor Pusat, akurasi ±17&nbsp;m.
+                      </p>
+                    </div>
+
+                    <div x-show="f.jenis === 'aplikasi'" class="sm:col-span-2">
+                      <label class="form-label" for="fitur"
+                        >Fitur yang bermasalah</label
+                      >
+                      <select id="fitur" class="form-select" x-model="f.fitur">
+                        <option value="">Pilih fitur</option>
+                        <template x-for="x in FITUR" :key="x">
+                          <option :value="x" x-text="x"></option>
+                        </template>
+                      </select>
+                      <p
+                        x-show="salah.fitur"
+                        class="mt-1 text-xs text-red-600"
+                        x-text="salah.fitur"
+                      ></p>
+                    </div>
+
+                    <div x-show="f.jenis === 'data'" class="sm:col-span-2">
+                      <label class="form-label" for="data-salah"
+                        >Data yang tidak sesuai</label
+                      >
+                      <select
+                        id="data-salah"
+                        class="form-select"
+                        x-model="f.dataSalah"
+                      >
+                        <option value="">Pilih data</option>
+                        <template x-for="x in DATA_SALAH" :key="x">
+                          <option :value="x" x-text="x"></option>
+                        </template>
+                      </select>
+                      <p
+                        x-show="salah.dataSalah"
+                        class="mt-1 text-xs text-red-600"
+                        x-text="salah.dataSalah"
+                      ></p>
+                    </div>
+
+                    <div class="sm:col-span-2">
+                      <label class="form-label" for="ket">Keterangan</label>
+                      <textarea
+                        id="ket"
+                        rows="3"
+                        class="form-textarea"
+                        x-model="f.ket"
+                        placeholder="Ceritakan singkat apa yang terjadi"
+                      ></textarea>
+                      <p
+                        x-show="salah.ket"
+                        class="mt-1 text-xs text-red-600"
+                        x-text="salah.ket"
+                      ></p>
+                    </div>
+
+                    <!-- Bukti wajib untuk laporan Clock In / Clock Out -->
+                    <div x-show="bagian" class="sm:col-span-2">
+                      <p class="form-label">Bukti (wajib)</p>
+                      <div
+                        x-show="!f.bukti"
+                        class="grid grid-cols-1 gap-2 sm:grid-cols-2"
+                      >
+                        <button
+                          type="button"
+                          class="btn-outline"
+                          :disabled="selfieMati || kamera === 'memuat'"
+                          :class="selfieMati ? 'opacity-50 cursor-not-allowed' : ''"
+                          @click="ambilSelfie()"
+                          x-text="kamera === 'memuat' ? 'Membuka kamera…' : 'Ambil selfie'"
+                        ></button>
+                        <label class="btn-outline cursor-pointer">
+                          Upload foto
+                          <input
+                            type="file"
+                            accept="image/*"
+                            class="sr-only"
+                            @change="uploadFoto($event)"
+                          />
+                        </label>
+                      </div>
+                      <div
+                        x-show="f.bukti"
+                        class="flex items-center justify-between gap-3 rounded-lg border border-gray-200 px-4 py-3 dark:border-gray-800"
+                      >
+                        <div class="flex items-center gap-3">
+                          <span
+                            class="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-50 text-xs font-semibold text-brand-600 dark:bg-brand-500/15 dark:text-brand-400"
+                            x-text="f.bukti?.tipe === 'selfie' ? 'RK' : 'IMG'"
+                          ></span>
+                          <span
+                            class="text-sm text-gray-700 dark:text-gray-300"
+                            x-text="f.bukti?.label"
+                          ></span>
+                        </div>
+                        <button
+                          type="button"
+                          class="text-sm text-link"
+                          @click="f.bukti = null"
+                        >
+                          Ganti
+                        </button>
+                      </div>
+                      <p class="form-hint">
+                        <span x-show="!selfieMati"
+                          >Selfie diambil langsung dari kamera. Bisa juga upload
+                          foto lain sebagai bukti.</span
+                        >
+                        <span x-show="selfieMati"
+                          >Kameranya bermasalah, jadi pakai Upload foto (misal
+                          tangkapan layar error).</span
+                        >
+                      </p>
+                      <p
+                        x-show="salah.bukti"
+                        class="mt-1 text-xs text-red-600"
+                        x-text="salah.bukti"
+                      ></p>
+                    </div>
+
+                    <div x-show="f.jenis && !bagian" class="sm:col-span-2">
+                      <label class="form-label" for="lampiran"
+                        >Lampiran (opsional)</label
+                      >
+                      <input
+                        id="lampiran"
+                        type="file"
+                        class="form-file"
+                      />
+                      <p class="form-hint">
+                        Contoh: tangkapan layar error. Laporan ini diteruskan ke
+                        <strong x-text="jenisAktif?.ke"></strong>.
+                      </p>
+                    </div>
+
+                    <p
+                      class="text-xs text-gray-500 sm:col-span-2 dark:text-gray-400"
+                    >
+                      Jam kirim dicatat otomatis pakai jam server (sekarang
+                      <span x-text="now"></span>).
+                    </p>
+                  </div>
+
+                  <div
+                    x-show="alertValid"
+                    class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-500/15 dark:text-red-400"
+                    x-text="alertValid"
+                  ></div>
+                </div>
+                <div
+                  class="flex justify-end gap-3 border-t border-gray-100 px-5 py-4 sm:px-6 dark:border-gray-800"
+                >
+                  <button
+                    type="button"
+                    class="btn-outline"
+                    @click="tutupForm()"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    class="btn-primary"
+                    x-text="editId ? 'Simpan perubahan' : 'Kirim laporan'"
+                  ></button>
+                </div>
+              </form>
+
+              <!-- ============ Terkirim ============ -->
+              <template x-if="view === 'terkirim' && terkirim">
+                <div class="card card-body">
+                  <div class="flex items-start gap-3">
+                    <span
+                      class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-600 dark:bg-green-500/15 dark:text-green-400"
+                    >
+                      <svg
+                        width="20"
+                        height="20"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="m5 12 5 5 9-10" />
+                      </svg>
+                    </span>
+                    <div>
+                      <p
+                        class="text-base font-semibold text-gray-800 dark:text-white/90"
+                      >
+                        Laporan terkirim
+                      </p>
+                      <p class="text-sm text-gray-500 dark:text-gray-400">
+                        Dikirim <span x-text="terkirim.dikirim"></span> (jam
+                        server)
+                      </p>
+                    </div>
+                  </div>
+
+                  <dl
+                    class="mt-5 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2"
+                  >
+                    <div>
+                      <dt class="stat-label">Jenis</dt>
+                      <dd
+                        class="text-gray-800 dark:text-white/90"
+                        x-text="jenisDari(terkirim.jenis)?.label"
+                      ></dd>
+                    </div>
+                    <div>
+                      <dt class="stat-label">Tanggal kejadian</dt>
+                      <dd
+                        class="text-gray-800 dark:text-white/90"
+                        x-text="tglPanjang(terkirim.tgl)"
+                      ></dd>
+                    </div>
+                    <div x-show="terkirim.jam">
+                      <dt class="stat-label">Jam sebenarnya (diisi kamu)</dt>
+                      <dd
+                        class="text-gray-800 dark:text-white/90"
+                        x-text="terkirim.jam"
+                      ></dd>
+                    </div>
+                    <div>
+                      <dt class="stat-label">Status</dt>
+                      <dd>
+                        <span
+                          class="badge"
+                          :class="warnaStatus(terkirim.status)"
+                          x-text="terkirim.status"
+                        ></span>
+                        <span
+                          class="ml-1 text-xs text-gray-500"
+                          x-text="'ditangani ' + terkirim.ke"
+                        ></span>
+                      </dd>
+                    </div>
+                  </dl>
+
+                  <div
+                    x-show="terkirim.melebihi"
+                    class="mt-5 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
+                  >
+                    Ini laporan Clock In / Clock Out ke-<span
+                      x-text="terkirim.urutan"
+                    ></span>
+                    kamu bulan ini, lewat batas yang ditetapkan. Laporan tetap
+                    terkirim, dan HR akan melihat tandanya.
+                  </div>
+                  <p
+                    x-show="jenisDari(terkirim.jenis)?.bagian === 'in' && terkirim.tgl === TODAY"
+                    class="mt-4 text-sm text-gray-600 dark:text-gray-400"
+                  >
+                    Clock Out hari ini tetap bisa dilakukan sambil menunggu HR.
+                  </p>
+
+                  <div class="mt-6 flex flex-wrap gap-3">
+                    <a
+                      x-show="dariPresensi"
+                      :href="linkKembali"
+                      class="btn-primary"
+                      >Kembali ke Presensi</a
+                    >
+                    <a
+                      x-show="dariRiwayat"
+                      href="riwayat-kehadiran.html"
+                      class="btn-primary"
+                      >Kembali ke Riwayat</a
+                    >
+                    <button
+                      type="button"
+                      class="btn-outline"
+                      @click="view = 'daftar'"
+                    >
+                      Lihat Laporan Saya
+                    </button>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  <script defer src="bundle.js"></script></body>
+</html>

@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tambah / Ubah Karyawan | Kehadiran Karyawan</title>
+  <link rel="icon" href="favicon.ico"><link href="style.css" rel="stylesheet"></head>
+  <!-- Layar 21 · MSTR1 Kelola Data Karyawan (form) -->
+  <body
+    x-data="{ page: 'karyawan-form', loaded: true, darkMode: false, sidebarToggle: false }"
+    x-init="darkMode = JSON.parse(localStorage.getItem('darkMode')) ?? false; $watch('darkMode', value => localStorage.setItem('darkMode', JSON.stringify(value)))"
+    :class="{ 'dark bg-gray-900': darkMode === true }"
+  >
+    <div
+  x-show="loaded"
+  x-init="window.addEventListener('DOMContentLoaded', () => {setTimeout(() => loaded = false, 500)})"
+  class="fixed top-0 left-0 z-999999 flex h-screen w-screen items-center justify-center bg-white dark:bg-black"
+>
+  <div
+    class="h-16 w-16 animate-spin rounded-full border-4 border-solid border-brand-500 border-t-transparent"
+  ></div>
+</div>
+
+    <!--
+  Penjaga akses (RBAC4): kalau peran yang login tidak boleh membuka halaman ini,
+  arahkan ke akses-ditolak.html. Daftar peran per halaman ada di pages.js.
+  Di aplikasi asli, pengecekan ini WAJIB juga ada di backend.
+-->
+<div hidden x-init="$store.auth.guardPage(page)"></div>
+
+
+    <div class="flex h-screen overflow-hidden">
+      <!-- Lewati sidebar (pembaca layar) -->
+<a class="sr-only" href="#main-content">Lewati ke konten utama</a>
+
+<!-- Latar gelap saat sidebar terbuka di HP -->
+<div
+  x-cloak
+  x-show="sidebarToggle"
+  class="fixed inset-0 z-99 bg-gray-900/50 backdrop-blur-xs xl:hidden"
+  aria-hidden="true"
+  @click="sidebarToggle = false"
+  x-transition.opacity
+></div>
+
+<aside
+  x-cloak
+  :class="sidebarToggle ? 'translate-x-0 xl:w-22.5' : '-translate-x-full'"
+  class="sidebar fixed top-0 left-0 z-9999 flex h-screen w-72.5 flex-col border-r border-gray-200 bg-white px-5 transition-all duration-300 xl:static xl:translate-x-0 dark:border-gray-800 dark:bg-black"
+  @click.outside="if (window.innerWidth < 1280) sidebarToggle = false"
+  aria-label="Navigasi samping"
+>
+  <!-- Logo -->
+  <div
+    :class="sidebarToggle ? 'xl:justify-center' : 'justify-between'"
+    class="sidebar-header flex items-center gap-2 pt-5 pb-7"
+  >
+    <a :href="$store.auth.home" class="flex items-center gap-3">
+      <span
+        class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-500 text-white"
+      >
+        <svg
+          class="size-6"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="M12 7.5V12l3 2" />
+        </svg>
+      </span>
+      <span class="logo" :class="sidebarToggle ? 'xl:hidden' : ''">
+        <span
+          class="block text-base leading-5 font-semibold text-gray-800 dark:text-white/90"
+          >Kehadiran</span
+        >
+        <span class="block text-xs text-gray-500 dark:text-gray-400"
+          >Aplikasi Karyawan</span
+        >
+      </span>
+    </a>
+  </div>
+
+  <!-- Menu: dibangun dari src/js/components/absensi/pages.js sesuai peran -->
+  <div
+    class="no-scrollbar flex flex-1 flex-col overflow-y-auto duration-300 ease-linear"
+  >
+    <nav aria-label="Menu utama">
+      <template
+        x-for="grp in $store.nav.menuFor($store.auth.role)"
+        :key="grp.name"
+      >
+        <div class="mb-5">
+          <h3 class="mb-2 text-xs leading-5 text-gray-400 uppercase">
+            <span
+              class="menu-group-title"
+              :class="sidebarToggle ? 'xl:hidden' : ''"
+              x-text="grp.name"
+            ></span>
+            <span
+              class="menu-group-icon text-center"
+              :class="sidebarToggle ? 'xl:block hidden' : 'hidden'"
+              >•••</span
+            >
+          </h3>
+          <ul class="flex flex-col gap-1">
+            <template x-for="item in grp.items" :key="item.key">
+              <li>
+                <a
+                  :href="item.href"
+                  class="group menu-item"
+                  :class="$store.nav.isActive(item, page) ? 'menu-item-active' : 'menu-item-inactive'"
+                  :aria-current="$store.nav.isActive(item, page) ? 'page' : null"
+                  :title="item.label"
+                >
+                  <svg
+                    class="size-6 shrink-0"
+                    :class="$store.nav.isActive(item, page) ? 'menu-item-icon-active' : 'menu-item-icon-inactive'"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    x-html="item.icon"
+                  ></svg>
+                  <span
+                    class="menu-item-text"
+                    :class="sidebarToggle ? 'xl:hidden' : ''"
+                    x-text="item.label"
+                  ></span>
+                  <span
+                    x-show="item.badge"
+                    class="menu-item-text ms-auto rounded-full bg-red-500 px-2 py-0.5 text-xs font-medium text-white"
+                    :class="sidebarToggle ? 'xl:hidden' : ''"
+                    x-text="item.badge"
+                  ></span>
+                </a>
+              </li>
+            </template>
+          </ul>
+        </div>
+      </template>
+    </nav>
+  </div>
+
+  <!-- Info prototipe -->
+  <div :class="sidebarToggle ? 'xl:hidden' : ''" class="pt-1 pb-5">
+    <div class="rounded-2xl bg-gray-50 px-4 py-4 text-center dark:bg-white/3">
+      <p class="text-sm font-medium text-gray-800 dark:text-white/90">
+        Prototipe v1
+      </p>
+      <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
+        Semua data di sini fiktif. Ganti peran lewat tombol
+        <span class="font-medium">Mode demo</span> di atas.
+      </p>
+      <a href="peta-halaman.html" class="mt-3 inline-block text-xs text-link"
+        >Lihat semua halaman</a
+      >
+    </div>
+  </div>
+</aside>
+
+
+      <div
+        class="relative flex flex-1 flex-col overflow-x-hidden overflow-y-auto"
+      >
+        <!-- Header aplikasi -->
+<header
+  class="sticky top-0 z-50 flex w-full flex-col border-b border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"
+>
+  <div
+    class="flex items-center justify-between gap-3 px-4 py-3 xl:px-6 xl:py-4"
+  >
+    <!-- Kiri: tombol sidebar + logo (HP) -->
+    <div class="flex items-center gap-3">
+      <button
+        type="button"
+        @click.stop="sidebarToggle = !sidebarToggle"
+        aria-label="Buka/tutup menu"
+        class="inline-flex size-10 shrink-0 items-center justify-center rounded-lg border border-gray-300 text-gray-500 shadow-theme-xs transition-colors hover:bg-gray-50 hover:text-gray-800 lg:size-11 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700/50 dark:hover:text-white"
+      >
+        <svg
+          class="size-5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+        >
+          <path d="M4 6h16M4 12h10M4 18h16" />
+        </svg>
+      </button>
+
+      <a :href="$store.auth.home" class="flex items-center gap-2 xl:hidden">
+        <span
+          class="flex size-8 items-center justify-center rounded-lg bg-brand-500 text-white"
+        >
+          <svg
+            class="size-5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+          >
+            <circle cx="12" cy="12" r="8.5" />
+            <path d="M12 7.5V12l3 2" />
+          </svg>
+        </span>
+        <span
+          class="hidden text-base font-semibold text-gray-800 2xsm:inline dark:text-white/90"
+          >Kehadiran</span
+        >
+      </a>
+    </div>
+
+    <!-- Kanan -->
+    <div class="flex items-center gap-2 sm:gap-3">
+      <div class="hidden md:block">
+        <!-- Mode demo: ganti peran tanpa logout. Tidak ada di aplikasi asli. -->
+<label
+  class="flex items-center gap-2 rounded-lg border border-dashed border-amber-300 bg-amber-50 py-1 ps-3 pe-1 dark:border-amber-500/30 dark:bg-amber-500/10"
+>
+  <span
+    class="text-xs font-medium whitespace-nowrap text-amber-700 dark:text-amber-400"
+    >Mode demo · lihat sebagai</span
+  >
+  <select
+    class="h-8 rounded-md border-0 bg-white py-0 ps-2 pe-8 text-sm font-medium text-gray-800 shadow-theme-xs focus:ring-2 focus:ring-brand-500/20 dark:bg-gray-900 dark:text-white/90"
+    @change="$store.auth.login($event.target.value)"
+  >
+    <template x-for="(r, key) in $store.auth.roles" :key="key">
+      <option
+        :value="key"
+        x-text="r.label"
+        :selected="key === $store.auth.role"
+      ></option>
+    </template>
+  </select>
+</label>
+
+      </div>
+
+      <!-- Theme Toggle Button -->
+<button
+  type="button"
+  @click.prevent="darkMode = !darkMode; document.documentElement.classList.toggle('dark', darkMode); localStorage.setItem('darkMode', JSON.stringify(darkMode))"
+  class="relative inline-flex size-11 shrink-0 items-center justify-center rounded-[10px] border border-gray-300 bg-transparent text-gray-700 shadow-theme-xs transition-all select-none hover:bg-gray-50 hover:text-gray-800 focus-visible:ring-3 focus-visible:ring-gray-300/50 focus-visible:outline-hidden active:translate-y-px dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700/50 dark:hover:text-white"
+  aria-label="Toggle theme"
+>
+  <!-- Sun Icon (Dark Mode) -->
+  <svg
+    x-cloak
+    x-show="darkMode"
+    class="size-auto!"
+    xmlns="http://www.w3.org/2000/svg"
+    width="20"
+    height="20"
+    viewBox="0 0 24 24"
+    fill="none"
+  >
+    <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.5" />
+    <path
+      d="M12 2v2m0 16v2M4.22 4.22l1.42 1.42m12.72 12.72l1.42 1.42M2 12h2m16 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+    />
+  </svg>
+
+  <!-- Moon Icon (Light Mode) -->
+  <svg
+    x-cloak
+    x-show="!darkMode"
+    class="size-auto!"
+    xmlns="http://www.w3.org/2000/svg"
+    width="20"
+    height="20"
+    viewBox="0 0 20 20"
+    fill="none"
+  >
+    <path
+      d="M6.247 6.668a6.668 6.668 0 0011.207 4.885A7.708 7.708 0 118.03 2.129a6.645 6.645 0 00-1.783 4.54z"
+      stroke="currentColor"
+      stroke-width="1.5"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </svg>
+</button>
+<!-- Lonceng notifikasi (NTF1) -->
+      <div
+        class="relative"
+        x-data="{ open: false }"
+        @click.outside="open = false"
+      >
+        <button
+          type="button"
+          @click="open = !open"
+          aria-label="Notifikasi"
+          class="relative inline-flex size-11 items-center justify-center rounded-lg border border-gray-300 text-gray-700 shadow-theme-xs transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700/50"
+        >
+          <svg
+            class="size-5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+            <path d="M10 21a2 2 0 0 0 4 0" />
+          </svg>
+          <span
+            x-show="$store.notif.unread($store.auth.role) > 0"
+            class="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-red-500 text-xs font-medium text-white"
+            x-text="$store.notif.unread($store.auth.role)"
+          ></span>
+        </button>
+
+        <div
+          x-cloak
+          x-show="open"
+          x-transition
+          class="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-gray-200 bg-white p-3 shadow-theme-lg dark:border-gray-800 dark:bg-gray-900"
+        >
+          <div
+            class="mb-2 flex items-center justify-between border-b border-gray-100 px-2 pb-3 dark:border-gray-800"
+          >
+            <p class="text-sm font-semibold text-gray-800 dark:text-white/90">
+              Notifikasi
+            </p>
+            <a href="notifikasi.html" class="text-xs text-link">Lihat semua</a>
+          </div>
+          <ul class="flex flex-col gap-1">
+            <template
+              x-for="(n, i) in $store.notif.list($store.auth.role).slice(0, 3)"
+              :key="i"
+            >
+              <li>
+                <a
+                  :href="n.href"
+                  class="flex gap-3 rounded-lg px-2 py-2.5 hover:bg-gray-50 dark:hover:bg-white/5"
+                >
+                  <span
+                    class="mt-1.5 size-2 shrink-0 rounded-full"
+                    :class="n.baru ? 'bg-brand-500' : 'bg-transparent'"
+                  ></span>
+                  <span class="min-w-0">
+                    <span
+                      class="block text-sm font-medium text-gray-800 dark:text-white/90"
+                      x-text="n.judul"
+                    ></span>
+                    <span
+                      class="block text-xs text-gray-500 dark:text-gray-400"
+                      x-text="n.isi"
+                    ></span>
+                    <span
+                      class="mt-1 block text-xs text-gray-400"
+                      x-text="n.waktu"
+                    ></span>
+                  </span>
+                </a>
+              </li>
+            </template>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Menu pengguna -->
+      <div
+        class="relative"
+        x-data="{ open: false }"
+        @click.outside="open = false"
+      >
+        <button
+          type="button"
+          @click="open = !open"
+          class="flex items-center gap-2 text-gray-700 dark:text-gray-300"
+          aria-label="Menu pengguna"
+        >
+          <span
+            class="flex size-11 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-600 dark:bg-brand-500/15 dark:text-brand-400"
+            x-text="$store.auth.user.initials"
+          ></span>
+          <span class="hidden text-start lg:block">
+            <span
+              class="block text-sm font-medium text-gray-800 dark:text-white/90"
+              x-text="$store.auth.user.name"
+            ></span>
+            <span
+              class="block text-xs text-gray-500 dark:text-gray-400"
+              x-text="$store.auth.roleLabel"
+            ></span>
+          </span>
+          <svg
+            class="hidden size-4 text-gray-500 transition-transform lg:block"
+            :class="open ? 'rotate-180' : ''"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+          >
+            <path d="m5 7.5 5 5 5-5" />
+          </svg>
+        </button>
+
+        <div
+          x-cloak
+          x-show="open"
+          x-transition
+          class="absolute right-0 mt-2 w-64 rounded-2xl border border-gray-200 bg-white p-3 shadow-theme-lg dark:border-gray-800 dark:bg-gray-900"
+        >
+          <div class="px-3 py-2">
+            <p
+              class="text-sm font-medium text-gray-800 dark:text-white/90"
+              x-text="$store.auth.user.name"
+            ></p>
+            <p
+              class="text-xs text-gray-500 dark:text-gray-400"
+              x-text="$store.auth.user.email"
+            ></p>
+            <span
+              class="mt-2 badge badge-blue"
+              x-text="$store.auth.roleLabel"
+            ></span>
+          </div>
+          <div class="my-2 h-px bg-gray-100 dark:bg-gray-800"></div>
+          <a
+            href="profil.html"
+            class="flex rounded-lg px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
+            >Profil & ganti password</a
+          >
+          <a
+            href="notifikasi.html"
+            class="flex rounded-lg px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
+            >Notifikasi</a
+          >
+          <div class="my-2 h-px bg-gray-100 dark:bg-gray-800"></div>
+          <!-- AUTH2 Log Out -->
+          <a
+            href="index.html"
+            class="flex rounded-lg px-3 py-2 text-sm font-medium text-red-500 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/10"
+            >Keluar</a
+          >
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mode demo di layar kecil -->
+  <div
+    class="border-t border-gray-100 px-4 py-2 md:hidden dark:border-gray-800"
+  >
+    <!-- Mode demo: ganti peran tanpa logout. Tidak ada di aplikasi asli. -->
+<label
+  class="flex items-center gap-2 rounded-lg border border-dashed border-amber-300 bg-amber-50 py-1 ps-3 pe-1 dark:border-amber-500/30 dark:bg-amber-500/10"
+>
+  <span
+    class="text-xs font-medium whitespace-nowrap text-amber-700 dark:text-amber-400"
+    >Mode demo · lihat sebagai</span
+  >
+  <select
+    class="h-8 rounded-md border-0 bg-white py-0 ps-2 pe-8 text-sm font-medium text-gray-800 shadow-theme-xs focus:ring-2 focus:ring-brand-500/20 dark:bg-gray-900 dark:text-white/90"
+    @change="$store.auth.login($event.target.value)"
+  >
+    <template x-for="(r, key) in $store.auth.roles" :key="key">
+      <option
+        :value="key"
+        x-text="r.label"
+        :selected="key === $store.auth.role"
+      ></option>
+    </template>
+  </select>
+</label>
+
+  </div>
+</header>
+
+
+        <main id="main-content">
+          <div
+            class="mx-auto max-w-(--breakpoint-2xl) p-4 pb-20 md:p-6 md:pb-6"
+          >
+            <a
+              href="karyawan.html"
+              class="mb-4 inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400"
+              >← Data Karyawan</a
+            >
+            <div class="mb-6">
+              <div class="flex flex-wrap items-center gap-2">
+                <h1
+                  class="text-xl font-semibold text-gray-800 dark:text-white/90"
+                >
+                  Tambah Karyawan
+                </h1>
+                <span class="badge badge-gray">Layar 21 · MSTR1</span>
+              </div>
+              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                Form yang sama dipakai untuk mengubah data. Password awal
+                dikirim ke email karyawan.
+              </p>
+            </div>
+
+            <form
+              class="max-w-4xl space-y-6"
+              @submit.prevent="window.location.href = 'karyawan.html'"
+            >
+              <div class="card">
+                <div class="card-header">
+                  <h2 class="card-title">Data pribadi</h2>
+                </div>
+                <div class="grid grid-cols-1 gap-5 card-body sm:grid-cols-2">
+                  <div class="sm:col-span-2">
+                    <label class="form-label" for="nama">Nama lengkap</label
+                    ><input id="nama" type="text" class="form-input" />
+                  </div>
+                  <div>
+                    <label class="form-label" for="email">Email kantor</label
+                    ><input
+                      id="email"
+                      type="email"
+                      class="form-input"
+                      placeholder="nama@contoh.id"
+                    />
+                    <p class="form-hint">Dipakai untuk login.</p>
+                  </div>
+                  <div>
+                    <label class="form-label" for="hp">No. HP</label
+                    ><input
+                      id="hp"
+                      type="tel"
+                      class="form-input"
+                      placeholder="08xx"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <h2 class="card-title">Kepegawaian</h2>
+                </div>
+                <div class="grid grid-cols-1 gap-5 card-body sm:grid-cols-2">
+                  <div>
+                    <label class="form-label" for="nik">NIK karyawan</label
+                    ><input
+                      id="nik"
+                      type="text"
+                      class="form-input"
+                      placeholder="EMP-0000"
+                    />
+                  </div>
+                  <div>
+                    <label class="form-label" for="masuk"
+                      >Tanggal bergabung</label
+                    ><input id="masuk" type="date" class="form-input" />
+                    <p class="form-hint">Dipakai untuk hak & kuota cuti.</p>
+                  </div>
+                  <div>
+                    <label class="form-label" for="dept">Departemen</label
+                    ><select id="dept" class="form-select">
+                      <option>Keuangan</option>
+                      <option>Operasional</option>
+                      <option>Teknologi</option>
+                      <option>Pemasaran</option>
+                      <option>HR & Umum</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="form-label" for="jabatan">Jabatan</label
+                    ><input id="jabatan" type="text" class="form-input" />
+                  </div>
+                  <div>
+                    <label class="form-label" for="jadwal">Jadwal kerja</label
+                    ><select id="jadwal" class="form-select">
+                      <option>Reguler Senin–Jumat (08:00–17:00)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="form-label" for="area">Area presensi</label
+                    ><select id="area" class="form-select">
+                      <option>Kantor Pusat</option>
+                      <option>Gudang Karawang</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-header">
+                  <h2 class="card-title">Akun & peran</h2>
+                </div>
+                <div class="grid grid-cols-1 gap-5 card-body sm:grid-cols-2">
+                  <div>
+                    <label class="form-label" for="peran">Peran</label>
+                    <select id="peran" class="form-select">
+                      <option>Karyawan</option>
+                      <option>CEO</option>
+                      <template x-if="$store.auth.is('superadmin')"
+                        ><option>HR</option></template
+                      >
+                      <template x-if="$store.auth.is('superadmin')"
+                        ><option>Superadmin</option></template
+                      >
+                    </select>
+                    <p class="form-hint" x-show="!$store.auth.is('superadmin')">
+                      Pilihan HR dan Superadmin hanya muncul untuk Superadmin.
+                    </p>
+                  </div>
+                  <div>
+                    <span class="form-label">Status akun</span>
+                    <label
+                      class="flex h-11 items-center gap-3 text-sm text-gray-700 dark:text-gray-300"
+                      ><input type="checkbox" class="form-check" checked />
+                      Aktif (bisa login)</label
+                    >
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex justify-end gap-3">
+                <a href="karyawan.html" class="btn-outline">Batal</a>
+                <button type="submit" class="btn-primary">Simpan</button>
+              </div>
+            </form>
+          </div>
+        </main>
+      </div>
+    </div>
+  <script defer src="bundle.js"></script></body>
+</html>

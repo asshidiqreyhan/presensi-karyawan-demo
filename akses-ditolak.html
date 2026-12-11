@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Akses Ditolak | Kehadiran Karyawan</title>
+  <link rel="icon" href="favicon.ico"><link href="style.css" rel="stylesheet"></head>
+  <!-- Layar 3 · RBAC4 Pembatasan Akses Sesuai Peran -->
+  <body
+    x-data="{ page: 'akses-ditolak', loaded: true, darkMode: false }"
+    x-init="darkMode = JSON.parse(localStorage.getItem('darkMode')) ?? false; $watch('darkMode', value => localStorage.setItem('darkMode', JSON.stringify(value)))"
+    :class="{ 'dark bg-gray-900': darkMode === true }"
+  >
+    <div
+  x-show="loaded"
+  x-init="window.addEventListener('DOMContentLoaded', () => {setTimeout(() => loaded = false, 500)})"
+  class="fixed top-0 left-0 z-999999 flex h-screen w-screen items-center justify-center bg-white dark:bg-black"
+>
+  <div
+    class="h-16 w-16 animate-spin rounded-full border-4 border-solid border-brand-500 border-t-transparent"
+  ></div>
+</div>
+
+
+    <div
+      class="flex min-h-screen items-center justify-center bg-gray-50 px-6 py-10 dark:bg-gray-900"
+    >
+      <div class="max-w-md text-center">
+        <span
+          class="mx-auto mb-6 flex size-16 items-center justify-center rounded-full bg-red-50 text-red-500 dark:bg-red-500/15 dark:text-red-400"
+        >
+          <svg
+            class="size-8"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+          >
+            <rect x="4" y="10" width="16" height="11" rx="2" />
+            <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+          </svg>
+        </span>
+        <p class="text-sm font-medium text-red-500">403 · Akses ditolak</p>
+        <h1
+          class="mt-2 text-title-lg font-semibold text-gray-800 dark:text-white/90"
+        >
+          Halaman ini bukan untuk peran kamu
+        </h1>
+        <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">
+          Kamu masuk sebagai
+          <span
+            class="font-medium text-gray-700 dark:text-gray-300"
+            x-text="$store.auth.roleLabel"
+          ></span
+          >. Kalau merasa butuh akses, hubungi HR atau Superadmin.
+        </p>
+        <a :href="$store.auth.home" class="mt-7 btn-primary"
+          >Kembali ke halaman awal</a
+        >
+      </div>
+    </div>
+  <script defer src="bundle.js"></script></body>
+</html>
